@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+*.db
+*.sqlite
+*.sqlite3
+attacktrace_win_state.json
+attacktrace_win_queue.jsonl
+attacktrace_linux_state.json
+attacktrace_linux_queue.jsonl
+.pytest_cache/
+instance/

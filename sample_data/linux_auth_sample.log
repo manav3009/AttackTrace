@@ -1,0 +1,8 @@
+Dec 10 14:20:01 lin-db-01 sshd[8821]: Failed password for invalid user deploy from 192.0.2.50 port 44120 ssh2
+Dec 10 14:20:05 lin-db-01 sshd[8822]: Failed password for invalid user deploy from 192.0.2.50 port 44121 ssh2
+Dec 10 14:20:09 lin-db-01 sshd[8823]: Failed password for opsadmin from 192.0.2.50 port 44122 ssh2
+Dec 10 14:20:14 lin-db-01 sshd[8824]: Failed password for opsadmin from 192.0.2.50 port 44123 ssh2
+Dec 10 14:20:22 lin-db-01 sshd[8825]: Accepted password for opsadmin from 192.0.2.50 port 44124 ssh2
+Dec 10 14:20:35 lin-db-01 sudo[8840]: opsadmin : TTY=pts/0 ; PWD=/home/opsadmin ; USER=root ; COMMAND=/usr/sbin/useradd svc_maint
+Dec 10 14:20:42 lin-db-01 useradd[8841]: new user: name=svc_maint, UID=1050, GID=1050, home=/home/svc_maint, shell=/bin/bash
+Dec 10 14:20:50 lin-db-01 usermod[8844]: add 'svc_maint' to group 'sudo'

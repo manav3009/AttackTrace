@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}AttackTrace SOC{% endblock %}</title>
+  <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/styles.css') }}" rel="stylesheet">
+  <script>
+    window.AT_SOUND_ALERTS = {{ 'true' if sound_alerts_enabled else 'false' }};
+    window.AT_BROWSER_NOTIFS = {{ 'true' if browser_notifications_enabled else 'false' }};
+  </script>
+</head>
+<body>
+<div class="d-flex">
+  {% if current_user %}
+  <aside id="soc-sidebar" class="sidebar d-flex flex-column p-3">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <a href="{{ url_for('views.overview') }}" class="text-decoration-none d-flex align-items-center gap-2">
+        <i class="bi bi-shield-shaded text-info fs-4"></i>
+        <div>
+          <div class="fw-bold text-light lh-1">ATTACKTRACE</div>
+          <small class="text-secondary" style="font-size: 0.7rem;">SOC &amp; Attack Reconstruction</small>
+        </div>
+      </a>
+      <button class="btn btn-sm btn-outline-secondary d-lg-none" onclick="AttackTrace.toggleSidebar()">
+        <i class="bi bi-x"></i>
+      </button>
+    </div>
+
+    <nav class="nav flex-column gap-1 flex-grow-1">
+      <a class="nav-link {% if request.endpoint == 'views.overview' %}active{% endif %}" href="{{ url_for('views.overview') }}">
+        <i class="bi bi-speedometer2"></i> Dashboard
+      </a>
+      <a class="nav-link {% if request.endpoint == 'views.live_events' %}active{% endif %}" href="{{ url_for('views.live_events') }}">
+        <i class="bi bi-activity"></i> Live Logs
+      </a>
+      <a class="nav-link {% if request.endpoint == 'views.security_alerts' %}active{% endif %}" href="{{ url_for('views.security_alerts') }}">
+        <i class="bi bi-exclamation-triangle"></i> Alerts
+      </a>
+      <a class="nav-link {% if request.endpoint in ['views.incidents', 'views.incident_detail'] %}active{% endif %}" href="{{ url_for('views.incidents') }}">
+        <i class="bi bi-fire"></i> Incidents
+      </a>
+      <a class="nav-link {% if request.endpoint == 'views.attack_timeline' %}active{% endif %}" href="{{ url_for('views.attack_timeline') }}">
+        <i class="bi bi-diagram-3"></i> Attack Timeline
+      </a>
+      <a class="nav-link {% if request.endpoint == 'views.log_sources' %}active{% endif %}" href="{{ url_for('views.log_sources') }}">
+        <i class="bi bi-laptop"></i> Connect PC &amp; Upload
+      </a>
+      <hr class="border-secondary-subtle my-2">
+      <a class="nav-link {% if request.endpoint == 'views.threat_intel' %}active{% endif %}" href="{{ url_for('views.threat_intel') }}">
+        <i class="bi bi-globe2"></i> IP / Domain Lookup
+      </a>
+      <a class="nav-link {% if request.endpoint == 'views.mitre_matrix' %}active{% endif %}" href="{{ url_for('views.mitre_matrix') }}">
+        <i class="bi bi-grid-3x3-gap"></i> MITRE ATT&amp;CK
+      </a>
+      <a class="nav-link {% if request.endpoint == 'views.reports' %}active{% endif %}" href="{{ url_for('views.reports') }}">
+        <i class="bi bi-file-earmark-pdf"></i> Reports
+      </a>
+      <a class="nav-link {% if request.endpoint == 'views.settings' %}active{% endif %}" href="{{ url_for('views.settings') }}">
+        <i class="bi bi-sliders"></i> Settings
+      </a>
+    </nav>
+
+    <div class="pt-3 border-top border-secondary-subtle small">
+      {% if auth_required %}
+      <div class="text-secondary mb-2">
+        <i class="bi bi-person-badge me-1"></i> {{ current_user.username }} ({{ current_user.role }})
+      </div>
+      <form method="post" action="{{ url_for('views.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+          <i class="bi bi-box-arrow-right me-1"></i> Sign Out
+        </button>
+      </form>
+      {% else %}
+      <div class="d-flex align-items-center gap-2 text-success">
+        <i class="bi bi-unlock"></i>
+        <span>Open Access &bull; Any PC</span>
+      </div>
+      {% endif %}
+    </div>
+  </aside>
+  {% endif %}
+
+  <div class="flex-grow-1 d-flex flex-column min-vh-100" style="min-width: 0;">
+    {% if current_user %}
+    <header class="topbar px-3 py-2 d-flex align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-sm btn-outline-secondary d-lg-none" onclick="AttackTrace.toggleSidebar()">
+          <i class="bi bi-list"></i>
+        </button>
+        <h6 class="mb-0 fw-semibold">{% block page_title %}SOC Dashboard{% endblock %}</h6>
+      </div>
+      <div class="d-flex align-items-center gap-3">
+        <span id="ws-status-badge" class="badge bg-secondary-subtle text-secondary border border-secondary">
+          <i class="bi bi-circle-fill me-1"></i>Connecting...
+        </span>
+        <span id="last-event-label" class="small text-secondary d-none d-md-inline"></span>
+      </div>
+    </header>
+    {% endif %}
+
+    <main class="p-3 p-lg-4 flex-grow-1">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for cat, msg in messages %}
+            <div class="alert alert-{{ cat }} alert-dismissible fade show py-2 small" role="alert">
+              {{ msg }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<div id="toast-container" class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080; max-width: 360px;"></div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/cytoscape.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

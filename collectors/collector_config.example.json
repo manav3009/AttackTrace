@@ -1,0 +1,18 @@
+{
+  "server_url": "https://your-attacktrace-server.example.com",
+  "agent_token": "REPLACE_WITH_YOUR_AGENT_TOKEN",
+  "hostname": "",
+  "poll_interval_seconds": 5,
+  "heartbeat_interval_seconds": 30,
+  "verify_tls": true,
+  "channels": [
+    "Security",
+    "Microsoft-Windows-Sysmon/Operational"
+  ],
+  "log_files": [
+    "/var/log/auth.log",
+    "/var/log/secure",
+    "/var/log/syslog"
+  ],
+  "use_journald": false
+}

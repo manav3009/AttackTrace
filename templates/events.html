@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}Live Events | AttackTrace SOC{% endblock %}
+{% block page_title %}Live Events Stream &amp; Raw Evidence{% endblock %}
+
+{% block content %}
+<div class="soc-card p-3 mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small text-secondary mb-1">Hostname</label>
+      <input type="text" id="f-host" class="form-control form-control-sm" placeholder="e.g. WIN-SRV">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-secondary mb-1">Username</label>
+      <input type="text" id="f-user" class="form-control form-control-sm" placeholder="e.g. admin">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-secondary mb-1">Source IP</label>
+      <input type="text" id="f-ip" class="form-control form-control-sm" placeholder="e.g. 192.0.2">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-secondary mb-1">Category</label>
+      <select id="f-cat" class="form-select form-select-sm">
+        <option value="">All Categories</option>
+        {% for c in categories %}
+        <option value="{{ c }}">{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1">
+      <label class="form-label small text-secondary mb-1">Severity</label>
+      <select id="f-sev" class="form-select form-select-sm">
+        <option value="">All</option>
+        <option value="critical">Critical</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+        <option value="info">Info</option>
+      </select>
+    </div>
+    <div class="col-md-1">
+      <label class="form-label small text-secondary mb-1">Range</label>
+      <select id="f-min" class="form-select form-select-sm">
+        <option value="">All Time</option>
+        <option value="15">15m</option>
+        <option value="60">1h</option>
+        <option value="1440">24h</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button class="btn btn-sm btn-info flex-grow-1" onclick="loadEvents()">Filter</button>
+      <button class="btn btn-sm btn-outline-secondary" onclick="resetEventFilters()">Reset</button>
+    </div>
+  </div>
+  <div class="row g-2 mt-2 align-items-center">
+    <div class="col-md-6">
+      <input type="text" id="f-search" class="form-control form-control-sm" placeholder="Search command line, process, or raw log...">
+    </div>
+    <div class="col-md-3">
+      <select id="f-syn" class="form-select form-select-sm">
+        <option value="">All Sources (Real + Synthetic)</option>
+        <option value="real">Real Collected Only</option>
+        <option value="synthetic">Synthetic Test Only</option>
+      </select>
+    </div>
+    <div class="col-md-3 text-end small text-secondary">
+      <span class="badge bg-info-subtle text-info">Auto-streaming enabled</span>
+    </div>
+  </div>
+</div>
+
+<div class="soc-card">
+  <div class="table-responsive">
+    <table class="table table-dark-soc table-hover table-sm mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Host / OS</th>
+          <th>Category</th>
+          <th>Event ID</th>
+          <th>User</th>
+          <th>Source IP</th>
+          <th>Process / Command</th>
+          <th>Source</th>
+          <th>Severity</th>
+          <th>Inspect</th>
+        </tr>
+      </thead>
+      <tbody id="events-table-body">
+        {% for ev in events %}
+        <tr>
+          <td><small class="text-secondary">{{ ev.event_timestamp[:19] }}</small></td>
+          <td>{{ ev.hostname }} <small class="text-secondary">({{ ev.os_type }})</small></td>
+          <td><code>{{ ev.event_category }}</code></td>
+          <td><small>{{ ev.source_event_id or '-' }}</small></td>
+          <td>{{ ev.username or '-' }}</td>
+          <td><code>{{ ev.source_ip or '-' }}</code></td>
+          <td style="max-width: 260px;" class="text-truncate">
+            <small>{{ ev.command_line or ev.process_name or '-' }}</small>
+          </td>
+          <td>{% if ev.is_synthetic %}<span class="badge badge-synthetic">SYNTHETIC</span>{% else %}<span class="badge badge-real">REAL</span>{% endif %}</td>
+          <td><span class="badge badge-sev-{{ ev.severity }} text-uppercase">{{ ev.severity }}</span></td>
+          <td><button class="btn btn-xs btn-sm btn-outline-info py-0" onclick='inspectEvent({{ ev | tojson }})'>Raw</button></td>
+        </tr>
+        {% else %}
+        <tr id="empty-events"><td colspan="10" class="text-center text-secondary py-4">No events found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Event Detail Modal -->
+<div class="modal fade" id="eventModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content bg-dark border-secondary">
+      <div class="modal-header border-secondary">
+        <h6 class="modal-title">Normalized Event &amp; Raw Log Evidence</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="event-meta-grid" class="row g-2 small mb-3"></div>
+        <label class="small text-secondary mb-1">Original Raw Evidence (Preserved)</label>
+        <div id="event-raw-box" class="code-block"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const eventModal = new bootstrap.Modal(document.getElementById("eventModal"));
+
+function inspectEvent(ev) {
+  document.getElementById("event-meta-grid").innerHTML = `
+    <div class="col-md-6"><strong>Event UID:</strong> <code>${AttackTrace.escapeHtml(ev.event_uid)}</code></div>
+    <div class="col-md-6"><strong>Collector:</strong> ${AttackTrace.escapeHtml(ev.collector_source)} ${AttackTrace.sourceTag(ev.is_synthetic)}</div>
+    <div class="col-md-6"><strong>Event Time:</strong> ${AttackTrace.escapeHtml(ev.event_timestamp)}</div>
+    <div class="col-md-6"><strong>Received Time:</strong> ${AttackTrace.escapeHtml(ev.received_timestamp)}</div>
+    <div class="col-md-4"><strong>Hostname:</strong> ${AttackTrace.escapeHtml(ev.hostname)}</div>
+    <div class="col-md-4"><strong>Username:</strong> ${AttackTrace.escapeHtml(ev.username || "-")}</div>
+    <div class="col-md-4"><strong>Source IP:</strong> ${AttackTrace.escapeHtml(ev.source_ip || "-")}</div>
+    <div class="col-md-4"><strong>Destination IP:</strong> ${AttackTrace.escapeHtml(ev.destination_ip || "-")}</div>
+    <div class="col-md-4"><strong>Process:</strong> ${AttackTrace.escapeHtml(ev.process_name || "-")}</div>
+    <div class="col-md-4"><strong>Event ID:</strong> ${AttackTrace.escapeHtml(ev.source_event_id || "-")}</div>
+    <div class="col-12"><strong>Command Line:</strong> <code>${AttackTrace.escapeHtml(ev.command_line || "-")}</code></div>
+  `;
+  document.getElementById("event-raw-box").textContent = ev.raw_event || "";
+  eventModal.show();
+}
+
+function renderEventRow(ev) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td><small class="text-secondary">${AttackTrace.escapeHtml((ev.event_timestamp || "").slice(0, 19))}</small></td>
+    <td>${AttackTrace.escapeHtml(ev.hostname)} <small class="text-secondary">(${AttackTrace.escapeHtml(ev.os_type)})</small></td>
+    <td><code>${AttackTrace.escapeHtml(ev.event_category)}</code></td>
+    <td><small>${AttackTrace.escapeHtml(ev.source_event_id || "-")}</small></td>
+    <td>${AttackTrace.escapeHtml(ev.username || "-")}</td>
+    <td><code>${AttackTrace.escapeHtml(ev.source_ip || "-")}</code></td>
+    <td style="max-width: 260px;" class="text-truncate"><small>${AttackTrace.escapeHtml(ev.command_line || ev.process_name || "-")}</small></td>
+    <td>${AttackTrace.sourceTag(ev.is_synthetic)}</td>
+    <td>${AttackTrace.sevBadge(ev.severity)}</td>
+    <td><button class="btn btn-sm btn-outline-info py-0">Raw</button></td>
+  `;
+  tr.querySelector("button").addEventListener("click", () => inspectEvent(ev));
+  return tr;
+}
+
+async function loadEvents() {
+  const params = new URLSearchParams({
+    hostname: document.getElementById("f-host").value,
+    username: document.getElementById("f-user").value,
+    source_ip: document.getElementById("f-ip").value,
+    category: document.getElementById("f-cat").value,
+    severity: document.getElementById("f-sev").value,
+    minutes: document.getElementById("f-min").value,
+    synthetic: document.getElementById("f-syn").value,
+    q: document.getElementById("f-search").value,
+    limit: "150"
+  });
+  const res = await AttackTrace.apiFetch("/api/v1/events?" + params.toString());
+  const tbody = document.getElementById("events-table-body");
+  tbody.innerHTML = "";
+  if (!res.events.length) {
+    tbody.innerHTML = '<tr><td colspan="10" class="text-center text-secondary py-4">No matching events.</td></tr>';
+    return;
+  }
+  res.events.forEach((ev) => tbody.appendChild(renderEventRow(ev)));
+}
+
+function resetEventFilters() {
+  ["f-host", "f-user", "f-ip", "f-cat", "f-sev", "f-min", "f-syn", "f-search"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+  loadEvents();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const sock = AttackTrace.getSocket();
+  if (!sock) return;
+  sock.on("new_event", (ev) => {
+    document.getElementById("empty-events")?.remove();
+    const tbody = document.getElementById("events-table-body");
+    tbody.prepend(renderEventRow(ev));
+    while (tbody.children.length > 150) tbody.lastElementChild.remove();
+  });
+});
+</script>
+{% endblock %}

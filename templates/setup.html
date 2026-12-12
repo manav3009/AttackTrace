@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}First-Time Setup | AttackTrace SOC{% endblock %}
+{% block content %}
+<div class="container d-flex align-items-center justify-content-center" style="min-height: 85vh;">
+  <div class="soc-card p-4 shadow" style="max-width: 460px; width: 100%;">
+    <div class="text-center mb-4">
+      <i class="bi bi-shield-lock text-info" style="font-size: 2.5rem;"></i>
+      <h4 class="fw-bold mt-2 mb-1">Initial Administrator Setup</h4>
+      <p class="text-secondary small mb-0">Create your primary SOC Administrator account to initialize AttackTrace.</p>
+    </div>
+    <form method="post" action="{{ url_for('views.setup') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label small text-secondary">Administrator Username</label>
+        <input type="text" name="username" class="form-control" minlength="3" required autofocus placeholder="e.g. socadmin">
+      </div>
+      <div class="mb-3">
+        <label class="form-label small text-secondary">Email (Optional)</label>
+        <input type="email" name="email" class="form-control" placeholder="soc@example.com">
+      </div>
+      <div class="mb-3">
+        <label class="form-label small text-secondary">Password (min 8 characters)</label>
+        <input type="password" name="password" class="form-control" minlength="8" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small text-secondary">Confirm Password</label>
+        <input type="password" name="confirm_password" class="form-control" minlength="8" required>
+      </div>
+      <button type="submit" class="btn btn-info w-100 fw-semibold">Create Administrator &amp; Launch SOC</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

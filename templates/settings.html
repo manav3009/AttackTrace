@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Settings | AttackTrace SOC{% endblock %}
+{% block page_title %}Detection Rules, Thresholds &amp; Platform Settings{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="soc-card p-3 h-100">
+      <h6 class="fw-semibold mb-3"><i class="bi bi-sliders me-1 text-info"></i> Global SOC &amp; Notification Settings</h6>
+      <div class="mb-2">
+        <label class="form-label small text-secondary">Baseline Known IPs / CIDRs (comma-separated, used by AT-004)</label>
+        <input type="text" id="set-baseline" class="form-control form-control-sm" value="{{ baseline_known_ips }}">
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Correlation Window (minutes)</label>
+          <input type="number" id="set-corr" class="form-control form-control-sm" value="{{ correlation_window_minutes }}" min="5">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Agent Offline Timeout (seconds)</label>
+          <input type="number" id="set-hb" class="form-control form-control-sm" value="{{ agent_offline_threshold_seconds }}" min="30">
+        </div>
+      </div>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" id="set-sound" {% if sound_alerts_enabled %}checked{% endif %}>
+        <label class="form-check-label small" for="set-sound">Enable audio chime on live alerts</label>
+      </div>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" id="set-browser-notif" {% if browser_notifications_enabled %}checked{% endif %}>
+        <label class="form-check-label small" for="set-browser-notif">Enable browser desktop notifications</label>
+      </div>
+      <button class="btn btn-sm btn-info fw-semibold" onclick="saveGlobalSettings()">Save Global Settings</button>
+      <div id="set-save-msg" class="small mt-2"></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="soc-card p-3 h-100">
+      <h6 class="fw-semibold mb-3"><i class="bi bi-person-lock me-1 text-info"></i> Administrator Password</h6>
+      <form method="post" action="{{ url_for('views.settings') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="change_password">
+        <div class="mb-2">
+          <label class="form-label small text-secondary">Current Password</label>
+          <input type="password" name="current_password" class="form-control form-control-sm" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small text-secondary">New Password (min 8 characters)</label>
+          <input type="password" name="new_password" class="form-control form-control-sm" minlength="8" required>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-info">Update Password</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Configurable Detection Rules -->
+<div class="soc-card mb-4">
+  <div class="soc-card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-shield-check me-1 text-info"></i> Configurable Detection Rules</span>
+    <button class="btn btn-sm btn-outline-info py-0" data-bs-toggle="modal" data-bs-target="#sigmaModal">Import Sigma YAML</button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dark-soc table-sm mb-0 align-middle">
+      <thead><tr><th>ID</th><th>Rule Name</th><th>Severity</th><th>Threshold</th><th>Window (s)</th><th>Enabled</th><th>Save</th></tr></thead>
+      <tbody>
+        {% for r in rules %}
+        <tr>
+          <td><code>{{ r.rule_uid }}</code></td>
+          <td>{{ r.name }} {% if r.is_sigma %}<span class="badge bg-info-subtle text-info">SIGMA</span>{% endif %}</td>
+          <td>
+            <select id="rsev-{{ r.id }}" class="form-select form-select-sm" style="width: 110px;">
+              <option value="low" {% if r.severity=='low' %}selected{% endif %}>low</option>
+              <option value="medium" {% if r.severity=='medium' %}selected{% endif %}>medium</option>
+              <option value="high" {% if r.severity=='high' %}selected{% endif %}>high</option>
+              <option value="critical" {% if r.severity=='critical' %}selected{% endif %}>critical</option>
+            </select>
+          </td>
+          <td><input type="number" id="rthr-{{ r.id }}" class="form-control form-control-sm" style="width: 80px;" value="{{ r.threshold }}" min="1"></td>
+          <td><input type="number" id="rwin-{{ r.id }}" class="form-control form-control-sm" style="width: 90px;" value="{{ r.window_seconds }}" min="30"></td>
+          <td><input type="checkbox" id="ren-{{ r.id }}" class="form-check-input" {% if r.enabled %}checked{% endif %}></td>
+          <td><button class="btn btn-sm btn-outline-info py-0" onclick="saveRule({{ r.id }})">Save</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Audit Trail -->
+<div class="soc-card">
+  <div class="soc-card-header"><i class="bi bi-journal-text me-1 text-info"></i> Analyst Audit Trail</div>
+  <div class="table-responsive">
+    <table class="table table-dark-soc table-sm mb-0">
+      <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th><th>Source IP</th></tr></thead>
+      <tbody>
+        {% for a in audits %}
+        <tr>
+          <td><small class="text-secondary">{{ a.created_at[:19] }}</small></td>
+          <td>{{ a.actor_username }}</td>
+          <td><code>{{ a.action }}</code></td>
+          <td><small>{{ a.target_type or '-' }}:{{ a.target_id or '-' }}</small></td>
+          <td><small class="text-secondary">{{ a.details or '' }}</small></td>
+          <td><small class="text-secondary">{{ a.ip_address or '-' }}</small></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Sigma Import Modal -->
+<div class="modal fade" id="sigmaModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content bg-dark border-secondary">
+      <div class="modal-header border-secondary">
+        <h6 class="modal-title">Import Sigma YAML Rule</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <textarea id="sigma-yaml-input" class="form-control font-monospace small" rows="10" placeholder="title: Suspicious Encoded Certutil
+id: SIGMA-CERTUTIL-01
+level: high
+tags:
+  - attack.t1105
+detection:
+  selection:
+    CommandLine|contains: certutil -urlcache"></textarea>
+      </div>
+      <div class="modal-footer border-secondary">
+        <button class="btn btn-sm btn-info" onclick="importSigma()">Import Rule</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function saveGlobalSettings() {
+  const notifOn = document.getElementById("set-browser-notif").checked;
+  if (notifOn && "Notification" in window && Notification.permission === "default") {
+    await Notification.requestPermission();
+  }
+  await AttackTrace.apiFetch("/api/v1/settings", {
+    method: "POST",
+    body: JSON.stringify({
+      baseline_known_ips: document.getElementById("set-baseline").value,
+      correlation_window_minutes: document.getElementById("set-corr").value,
+      agent_offline_threshold_seconds: document.getElementById("set-hb").value,
+      sound_alerts_enabled: document.getElementById("set-sound").checked ? "true" : "false",
+      browser_notifications_enabled: notifOn ? "true" : "false",
+    })
+  });
+  document.getElementById("set-save-msg").innerHTML = '<span class="text-success">Settings saved.</span>';
+}
+
+async function saveRule(ruleId) {
+  await AttackTrace.apiFetch(`/api/v1/rules/${ruleId}`, {
+    method: "POST",
+    body: JSON.stringify({
+      severity: document.getElementById(`rsev-${ruleId}`).value,
+      threshold: parseInt(document.getElementById(`rthr-${ruleId}`).value, 10),
+      window_seconds: parseInt(document.getElementById(`rwin-${ruleId}`).value, 10),
+      enabled: document.getElementById(`ren-${ruleId}`).checked,
+    })
+  });
+  AttackTrace.showToast("Rule Updated", "Detection rule thresholds updated.", "info");
+}
+
+async function importSigma() {
+  const sigma_yaml = document.getElementById("sigma-yaml-input").value;
+  await AttackTrace.apiFetch("/api/v1/rules/sigma", {
+    method: "POST",
+    body: JSON.stringify({ sigma_yaml })
+  });
+  window.location.reload();
+}
+</script>
+{% endblock %}

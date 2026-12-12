@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Reports | AttackTrace SOC{% endblock %}
+{% block page_title %}Incident Investigation Reports (PDF &amp; JSON){% endblock %}
+
+{% block content %}
+<div class="soc-card">
+  <div class="soc-card-header"><i class="bi bi-file-earmark-text me-1 text-info"></i> Exportable Incident Reports</div>
+  <div class="table-responsive">
+    <table class="table table-dark-soc table-hover mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Incident ID</th>
+          <th>Title</th>
+          <th>Severity</th>
+          <th>Status</th>
+          <th>Affected Assets</th>
+          <th>Time Range</th>
+          <th>Export</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inc in incidents %}
+        <tr>
+          <td><a href="{{ url_for('views.incident_detail', incident_id=inc.id) }}" class="text-info fw-semibold text-decoration-none">{{ inc.incident_uid }}</a></td>
+          <td>{{ inc.title }} {% if inc.is_synthetic %}<span class="badge badge-synthetic">SYNTHETIC</span>{% endif %}</td>
+          <td><span class="badge badge-sev-{{ inc.severity }} text-uppercase">{{ inc.severity }}</span></td>
+          <td>{{ inc.status }}</td>
+          <td><small>{{ inc.affected_hosts|join(', ') or '-' }}</small></td>
+          <td><small class="text-secondary">{{ inc.start_time[:19] }} &rarr; {{ inc.end_time[:19] }}</small></td>
+          <td>
+            <div class="btn-group btn-group-sm">
+              <a href="{{ url_for('api.api_report_pdf', incident_id=inc.id) }}" class="btn btn-outline-info"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+              <a href="{{ url_for('api.api_report_json', incident_id=inc.id) }}" class="btn btn-outline-secondary"><i class="bi bi-filetype-json me-1"></i>JSON</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-secondary py-4">No incidents available for reporting yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

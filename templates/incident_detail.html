@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}{{ incident.incident_uid }} | AttackTrace SOC{% endblock %}
+{% block page_title %}Incident Investigation: {{ incident.incident_uid }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h5 class="mb-1 fw-bold">{{ incident.title }} {% if incident.is_synthetic %}<span class="badge badge-synthetic">SYNTHETIC</span>{% endif %}</h5>
+    <div class="small text-secondary">
+      Window: {{ incident.start_time[:19] }} to {{ incident.end_time[:19] }} UTC &bull;
+      Confidence: <strong>{{ incident.confidence_label }} ({{ incident.confidence_score }}%)</strong>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('api.api_report_pdf', incident_id=incident.id) }}" class="btn btn-sm btn-outline-info">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Download PDF
+    </a>
+    <a href="{{ url_for('api.api_report_json', incident_id=incident.id) }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-filetype-json me-1"></i> Download JSON
+    </a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="soc-card p-3 mb-3">
+      <h6 class="fw-semibold mb-2">Correlation &amp; Attack Reconstruction Summary</h6>
+      <p class="small mb-2"><strong>Observed Progression:</strong> {{ incident.progression_summary or "Single stage observed" }}</p>
+      <p class="small text-secondary mb-2"><strong>Grouping Rationale:</strong> {{ incident.correlation_reason }}</p>
+      <div class="row g-2 small">
+        <div class="col-md-4"><strong>Affected Hosts:</strong> {{ incident.affected_hosts|join(', ') or 'None' }}</div>
+        <div class="col-md-4"><strong>Related Users:</strong> {{ incident.related_users|join(', ') or 'None' }}</div>
+        <div class="col-md-4"><strong>Source IPs:</strong> {{ incident.related_ips|join(', ') or 'None' }}</div>
+      </div>
+    </div>
+
+    <div class="soc-card mb-3">
+      <div class="soc-card-header"><i class="bi bi-diagram-3 me-1 text-info"></i> Attack Relationship Graph</div>
+      <div class="p-2">
+        <div id="inc-cy" class="cy-graph" style="height: 300px;"></div>
+      </div>
+    </div>
+
+    <div class="soc-card mb-3">
+      <div class="soc-card-header"><i class="bi bi-clock-history me-1 text-info"></i> Chronological Evidence Timeline</div>
+      <div class="p-3">
+        {% for item in timeline %}
+        <div class="timeline-item rel-{{ item.relationship_type }}">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <div>
+              <span class="badge {% if item.relationship_type == 'observed' %}bg-info-subtle text-info{% else %}bg-secondary{% endif %} text-uppercase me-1">{{ item.relationship_type }}</span>
+              <strong>{{ item.event.event_category }}</strong> on <code>{{ item.event.hostname }}</code>
+              {% if item.event.username %} &bull; user: <code>{{ item.event.username }}</code>{% endif %}
+              {% if item.event.source_ip %} &bull; ip: <code>{{ item.event.source_ip }}</code>{% endif %}
+            </div>
+            <small class="text-secondary">{{ item.event.event_timestamp[:19] }}</small>
+          </div>
+          <div class="small text-secondary mb-1">{{ item.explanation }}</div>
+          {% if item.event.command_line %}
+          <div class="code-block py-1 px-2 mb-1">Cmd: {{ item.event.command_line }}</div>
+          {% endif %}
+          <details class="small">
+            <summary class="text-info" style="cursor: pointer;">Raw Evidence</summary>
+            <div class="code-block mt-1">{{ item.event.raw_event }}</div>
+          </details>
+        </div>
+        {% else %}
+        <p class="small text-secondary mb-0">No events linked to this incident yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Pane: Triage, Notes, Analyst-Controlled Response -->
+  <div class="col-lg-4">
+    <div class="soc-card p-3 mb-3">
+      <h6 class="fw-semibold mb-3">Analyst Triage &amp; Assignment</h6>
+      <div class="mb-2">
+        <label class="form-label small text-secondary">Status</label>
+        <select id="det-status" class="form-select form-select-sm">
+          <option value="New" {% if incident.status == 'New' %}selected{% endif %}>New</option>
+          <option value="Investigating" {% if incident.status == 'Investigating' %}selected{% endif %}>Investigating</option>
+          <option value="Resolved" {% if incident.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+        </select>
+      </div>
+      <div class="mb-2">
+        <label class="form-label small text-secondary">Severity</label>
+        <select id="det-sev" class="form-select form-select-sm">
+          <option value="low" {% if incident.severity == 'low' %}selected{% endif %}>Low</option>
+          <option value="medium" {% if incident.severity == 'medium' %}selected{% endif %}>Medium</option>
+          <option value="high" {% if incident.severity == 'high' %}selected{% endif %}>High</option>
+          <option value="critical" {% if incident.severity == 'critical' %}selected{% endif %}>Critical</option>
+        </select>
+      </div>
+      <div class="mb-2">
+        <label class="form-label small text-secondary">Assigned Analyst</label>
+        <input type="text" id="det-assignee" class="form-control form-control-sm" value="{{ '' if incident.assigned_to == 'Unassigned' else incident.assigned_to }}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label small text-secondary">Add Investigation Note</label>
+        <textarea id="det-note" class="form-control form-control-sm" rows="3" placeholder="Document findings, verification results..."></textarea>
+      </div>
+      <button class="btn btn-sm btn-info w-100 fw-semibold" onclick="saveIncidentUpdate()">Save Triage &amp; Note</button>
+    </div>
+
+    <div class="soc-card p-3 mb-3">
+      <h6 class="fw-semibold mb-2">Analyst-Controlled Response Workflow</h6>
+      <p class="small text-secondary">AttackTrace never auto-blocks IPs or executes remote commands. Select an approved workflow action below with explicit analyst confirmation:</p>
+      <select id="resp-action-select" class="form-select form-select-sm mb-2">
+        <option value="Review affected user account authentication history">Review affected user account authentication history</option>
+        <option value="Escalate incident to Tier-2 / IR Lead">Escalate incident to Tier-2 / IR Lead</option>
+        <option value="Request host isolation via approved EDR/IT ticket">Request host isolation via approved EDR/IT ticket</option>
+        <option value="Request temporary credential reset through IAM admin">Request temporary credential reset through IAM admin</option>
+      </select>
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="resp-confirm">
+        <label class="form-check-label small" for="resp-confirm">I explicitly authorize and log this response step</label>
+      </div>
+      <button class="btn btn-sm btn-outline-warning w-100" onclick="logApprovedResponse()">Record Approved Action</button>
+    </div>
+
+    <div class="soc-card p-3">
+      <h6 class="fw-semibold mb-2">Investigation Notes &amp; Audit Trail</h6>
+      <div id="notes-list" class="d-flex flex-column gap-2" style="max-height: 320px; overflow-y: auto;">
+        {% for n in notes %}
+        <div class="p-2 rounded bg-dark border border-secondary small">
+          <div class="d-flex justify-content-between text-secondary mb-1">
+            <strong>{{ n.author_username }}</strong>
+            <span>{{ n.created_at[:19] }}</span>
+          </div>
+          <div>{{ n.content }}</div>
+        </div>
+        {% else %}
+        <p class="small text-secondary mb-0">No notes yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const graphElements = {{ graph_elements | tojson }};
+document.addEventListener("DOMContentLoaded", () => {
+  if (typeof cytoscape !== "undefined" && graphElements.length) {
+    cytoscape({
+      container: document.getElementById("inc-cy"),
+      elements: graphElements,
+      style: [
+        { selector: "node", style: { label: "data(label)", color: "#e2e8f0", "font-size": "10px", "text-wrap": "wrap", "text-valign": "bottom", "background-color": "#38bdf8" } },
+        { selector: "node[type='host']", style: { "background-color": "#10b981", shape: "round-rectangle", width: 32, height: 32 } },
+        { selector: "node[type='user']", style: { "background-color": "#eab308", shape: "ellipse" } },
+        { selector: "node[type='ip']", style: { "background-color": "#ef4444", shape: "diamond" } },
+        { selector: "edge", style: { label: "data(label)", "font-size": "8px", color: "#94a3b8", "line-color": "#475569", "target-arrow-color": "#475569", "target-arrow-shape": "triangle", "curve-style": "bezier" } },
+        { selector: "edge[rel_type='inferred']", style: { "line-style": "dashed", "line-color": "#a855f7" } }
+      ],
+      layout: { name: "cose", animate: false }
+    });
+  }
+});
+
+async function saveIncidentUpdate() {
+  await AttackTrace.apiFetch("/api/v1/incidents/{{ incident.id }}", {
+    method: "POST",
+    body: JSON.stringify({
+      status: document.getElementById("det-status").value,
+      severity: document.getElementById("det-sev").value,
+      assigned_to: document.getElementById("det-assignee").value,
+      note: document.getElementById("det-note").value,
+    })
+  });
+  window.location.reload();
+}
+
+async function logApprovedResponse() {
+  const confirmed = document.getElementById("resp-confirm").checked;
+  if (!confirmed) {
+    alert("Please check the confirmation box to explicitly approve this response workflow action.");
+    return;
+  }
+  await AttackTrace.apiFetch("/api/v1/incidents/{{ incident.id }}", {
+    method: "POST",
+    body: JSON.stringify({
+      approved_response_action: document.getElementById("resp-action-select").value,
+      analyst_confirmed: true
+    })
+  });
+  window.location.reload();
+}
+</script>
+{% endblock %}

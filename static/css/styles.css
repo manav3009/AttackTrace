@@ -1,0 +1,177 @@
+:root {
+  --bg-body: #0b111e;
+  --bg-surface: #11192b;
+  --bg-surface-2: #162138;
+  --border-color: #24324f;
+  --text-main: #e2e8f0;
+  --text-muted: #94a3b8;
+  --accent: #38bdf8;
+  --sev-critical: #ef4444;
+  --sev-high: #f97316;
+  --sev-medium: #eab308;
+  --sev-low: #3b82f6;
+  --sev-info: #64748b;
+}
+
+body {
+  background-color: var(--bg-body);
+  color: var(--text-main);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 250px;
+  min-height: 100vh;
+  background-color: var(--bg-surface);
+  border-right: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.sidebar .nav-link {
+  color: var(--text-muted);
+  border-radius: 0.45rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+  background-color: rgba(56, 189, 248, 0.14);
+  color: #f8fafc;
+}
+
+.sidebar .nav-link.active {
+  border-left: 3px solid var(--accent);
+}
+
+.topbar {
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.soc-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 0.6rem;
+}
+
+.soc-card-header {
+  background-color: var(--bg-surface-2);
+  border-bottom: 1px solid var(--border-color);
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.kpi-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.kpi-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.table-dark-soc {
+  --bs-table-bg: transparent;
+  --bs-table-striped-bg: rgba(255, 255, 255, 0.02);
+  --bs-table-hover-bg: rgba(56, 189, 248, 0.06);
+  --bs-table-border-color: var(--border-color);
+  color: var(--text-main);
+  font-size: 0.875rem;
+}
+
+.table-dark-soc th {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.badge-sev-critical { background-color: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444; }
+.badge-sev-high { background-color: rgba(249, 115, 22, 0.2); color: #fdba74; border: 1px solid #f97316; }
+.badge-sev-medium { background-color: rgba(234, 179, 8, 0.2); color: #fde047; border: 1px solid #eab308; }
+.badge-sev-low { background-color: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid #3b82f6; }
+.badge-sev-info { background-color: rgba(100, 116, 139, 0.2); color: #cbd5e1; border: 1px solid #64748b; }
+
+.badge-synthetic { background-color: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid #a855f7; font-size: 0.7rem; }
+.badge-real { background-color: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid #10b981; font-size: 0.7rem; }
+
+.code-block {
+  background-color: #070b14;
+  border: 1px solid var(--border-color);
+  border-radius: 0.45rem;
+  padding: 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cy-graph {
+  width: 100%;
+  height: 390px;
+  background-color: #070b14;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+}
+
+.form-control, .form-select {
+  background-color: #0b111e;
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+
+.form-control:focus, .form-select:focus {
+  background-color: #0b111e;
+  border-color: var(--accent);
+  color: var(--text-main);
+  box-shadow: 0 0 0 0.2rem rgba(56, 189, 248, 0.2);
+}
+
+.timeline-item {
+  border-left: 2px solid var(--border-color);
+  padding-left: 1rem;
+  margin-left: 0.5rem;
+  padding-bottom: 1rem;
+  position: relative;
+}
+
+.timeline-item::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--accent);
+}
+
+.timeline-item.rel-inferred::before {
+  background-color: #a855f7;
+}
+
+@media (max-width: 991.98px) {
+  .sidebar {
+    position: fixed;
+    left: -260px;
+    top: 0;
+    bottom: 0;
+    z-index: 1045;
+    transition: left 0.2s ease;
+  }
+  .sidebar.show {
+    left: 0;
+  }
+}

@@ -1,0 +1,462 @@
+{% extends "base.html" %}
+{% block title %}Overview | AttackTrace SOC{% endblock %}
+{% block page_title %}SOC Overview &amp; Live Telemetry{% endblock %}
+
+{% block content %}
+<!-- Simple Quick-Start Bar for Any Visitor / PC -->
+<div class="soc-card p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <div>
+    <div class="fw-semibold text-light"><i class="bi bi-lightning-charge text-info me-1"></i> Quick Actions — Any PC Can Upload or Stream Live Logs</div>
+    <small class="text-secondary">Upload logs from this PC, watch a local log file live in your browser, or connect Windows/Linux Event Logs in 1 click.</small>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-sm btn-info fw-semibold" data-bs-toggle="modal" data-bs-target="#quickUploadModal">
+      <i class="bi bi-upload me-1"></i> Upload Log File
+    </button>
+    <a href="{{ url_for('views.log_sources') }}#browser-live" class="btn btn-sm btn-outline-info">
+      <i class="bi bi-broadcast me-1"></i> Watch File Live (Browser)
+    </a>
+    <a href="{{ url_for('views.log_sources') }}" class="btn btn-sm btn-outline-success">
+      <i class="bi bi-laptop me-1"></i> Connect This PC (1-Click)
+    </a>
+  </div>
+</div>
+
+{% if stats.total_agents == 0 and stats.total_events == 0 %}
+<div class="alert alert-info border-info bg-info-subtle text-light d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+  <div>
+    <h6 class="fw-bold mb-1"><i class="bi bi-info-circle me-1"></i> Ready for Live Logs</h6>
+    <p class="small mb-0">Upload a log file above, connect your PC on <a href="{{ url_for('views.log_sources') }}" class="alert-link">Connect PC &amp; Upload</a>, or click <strong>Trigger Demo Attack</strong> to see live detection and attack timeline reconstruction.</p>
+  </div>
+</div>
+{% endif %}
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="soc-card p-3 h-100">
+      <div class="kpi-label">Total Events</div>
+      <div id="kpi-total-events" class="kpi-value text-light">{{ stats.total_events }}</div>
+      <div class="small text-secondary mt-1">
+        <span id="kpi-real-events" class="text-success">{{ stats.real_events }} real</span> /
+        <span id="kpi-syn-events" class="text-info">{{ stats.synthetic_events }} synthetic</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="soc-card p-3 h-100">
+      <div class="kpi-label">Events / Min</div>
+      <div id="kpi-epm" class="kpi-value text-info">{{ stats.events_per_minute }}</div>
+      <div class="small text-secondary mt-1">Last 60s ingestion rate</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="soc-card p-3 h-100">
+      <div class="kpi-label">Suspicious Events</div>
+      <div id="kpi-suspicious" class="kpi-value text-warning">{{ stats.suspicious_events }}</div>
+      <div class="small text-secondary mt-1">Med / High / Crit severity</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="soc-card p-3 h-100">
+      <div class="kpi-label">Alerts by Severity</div>
+      <div class="d-flex flex-wrap gap-1 mt-2">
+        <span class="badge badge-sev-critical" title="Critical">C: <span id="kpi-al-crit">{{ stats.alerts.critical }}</span></span>
+        <span class="badge badge-sev-high" title="High">H: <span id="kpi-al-high">{{ stats.alerts.high }}</span></span>
+        <span class="badge badge-sev-medium" title="Medium">M: <span id="kpi-al-med">{{ stats.alerts.medium }}</span></span>
+        <span class="badge badge-sev-low" title="Low">L: <span id="kpi-al-low">{{ stats.alerts.low }}</span></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="soc-card p-3 h-100">
+      <div class="kpi-label">Open Incidents</div>
+      <div id="kpi-open-inc" class="kpi-value text-danger">{{ stats.open_incidents }}</div>
+      <div class="small text-secondary mt-1">New / Investigating</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="soc-card p-3 h-100">
+      <div class="kpi-label">Collectors</div>
+      <div class="kpi-value">
+        <span id="kpi-conn-agents" class="text-success">{{ stats.connected_agents }}</span>
+        <span class="text-secondary fs-6">/</span>
+        <span id="kpi-disc-agents" class="text-danger fs-5">{{ stats.disconnected_agents }}</span>
+      </div>
+      <div class="small text-secondary mt-1">Online / Disconnected</div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="soc-card h-100">
+      <div class="soc-card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-bar-chart-line me-1 text-info"></i> Event Volume (Last 30m)</span>
+        <small class="text-secondary">Real vs Synthetic</small>
+      </div>
+      <div class="p-3" style="height: 240px;">
+        <canvas id="volumeChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-3">
+    <div class="soc-card h-100">
+      <div class="soc-card-header">
+        <i class="bi bi-pie-chart me-1 text-warning"></i> Alert Severity
+      </div>
+      <div class="p-3" style="height: 240px;">
+        <canvas id="severityChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="soc-card h-100">
+      <div class="soc-card-header">
+        <i class="bi bi-pc-display me-1 text-success"></i> Host Activity
+      </div>
+      <div class="p-3" style="height: 240px;">
+        <canvas id="hostChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Synthetic Lab Launcher + Alerts & Incidents -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="soc-card h-100">
+      <div class="soc-card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-exclamation-octagon me-1 text-danger"></i> Latest Security Alerts</span>
+        <a href="{{ url_for('views.security_alerts') }}" class="btn btn-xs btn-outline-info btn-sm py-0">View All</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dark-soc table-hover mb-0 align-middle">
+          <thead><tr><th>Severity</th><th>Rule</th><th>Host / User</th><th>Type</th></tr></thead>
+          <tbody id="overview-alerts-body">
+            {% for a in latest_alerts %}
+            <tr>
+              <td><span class="badge badge-sev-{{ a.severity }} text-uppercase">{{ a.severity }}</span></td>
+              <td>
+                <div class="fw-semibold">{{ a.rule_name }}</div>
+                <small class="text-secondary">{{ a.rule_uid }} • {{ a.classification }}</small>
+              </td>
+              <td><small>{{ a.hostname }}<br>{{ a.username or '-' }}</small></td>
+              <td>{% if a.is_synthetic %}<span class="badge badge-synthetic">SYNTHETIC</span>{% else %}<span class="badge badge-real">REAL</span>{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr id="no-alerts-row"><td colspan="4" class="text-center text-secondary py-4">No alerts triggered yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="soc-card h-100">
+      <div class="soc-card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-fire me-1 text-warning"></i> Recent Correlated Incidents</span>
+        <a href="{{ url_for('views.incidents') }}" class="btn btn-sm btn-outline-info py-0">View All</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dark-soc table-hover mb-0 align-middle">
+          <thead><tr><th>ID</th><th>Incident</th><th>Severity</th><th>Status</th></tr></thead>
+          <tbody id="overview-incidents-body">
+            {% for inc in recent_incidents %}
+            <tr>
+              <td><a href="{{ url_for('views.incident_detail', incident_id=inc.id) }}" class="text-info text-decoration-none fw-semibold">{{ inc.incident_uid }}</a></td>
+              <td>
+                <div>{{ inc.title }}</div>
+                <small class="text-secondary">{{ inc.affected_hosts|join(', ') }} {% if inc.is_synthetic %}<span class="badge badge-synthetic ms-1">SYNTHETIC</span>{% endif %}</small>
+              </td>
+              <td><span class="badge badge-sev-{{ inc.severity }} text-uppercase">{{ inc.severity }}</span></td>
+              <td><span class="badge bg-secondary">{{ inc.status }}</span></td>
+            </tr>
+            {% else %}
+            <tr id="no-incidents-row"><td colspan="4" class="text-center text-secondary py-4">No incidents correlated yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Real-Time Event Feed & Synthetic Scenario Lab -->
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="soc-card">
+      <div class="soc-card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-terminal me-1 text-info"></i> Real-Time Event Feed</span>
+        <a href="{{ url_for('views.live_events') }}" class="btn btn-sm btn-outline-info py-0">Full Stream</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dark-soc table-sm mb-0 align-middle">
+          <thead><tr><th>Time</th><th>Host</th><th>Category</th><th>User / IP</th><th>Source</th><th>Severity</th></tr></thead>
+          <tbody id="overview-events-body">
+            {% for ev in latest_events %}
+            <tr>
+              <td><small class="text-secondary">{{ ev.event_timestamp[:19] }}</small></td>
+              <td>{{ ev.hostname }}</td>
+              <td><code>{{ ev.event_category }}</code></td>
+              <td><small>{{ ev.username or '-' }} / {{ ev.source_ip or '-' }}</small></td>
+              <td>{% if ev.is_synthetic %}<span class="badge badge-synthetic">SYNTHETIC</span>{% else %}<span class="badge badge-real">REAL</span>{% endif %}</td>
+              <td><span class="badge badge-sev-{{ ev.severity }} text-uppercase">{{ ev.severity }}</span></td>
+            </tr>
+            {% else %}
+            <tr id="no-events-row"><td colspan="6" class="text-center text-secondary py-4">Waiting for live events from collectors...</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="soc-card h-100">
+      <div class="soc-card-header">
+        <i class="bi bi-flask me-1 text-info"></i> Controlled Test Scenario Generator
+      </div>
+      <div class="p-3">
+        <p class="small text-secondary">Generate labeled <code>SYNTHETIC</code> security events to verify detection rules, correlation, and live WebSocket updates.</p>
+        <select id="syn-scenario-select" class="form-select form-select-sm mb-2">
+          {% for key, sc in scenarios.items() %}
+          <option value="{{ key }}">{{ sc.label }}</option>
+          {% endfor %}
+        </select>
+        <button id="run-syn-btn" class="btn btn-sm btn-outline-info w-100" onclick="runOverviewSynthetic()">
+          <i class="bi bi-play-circle me-1"></i> Trigger Synthetic Scenario
+        </button>
+        <div id="syn-result" class="small text-secondary mt-2"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Upload Modal -->
+<div class="modal fade" id="quickUploadModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content bg-dark border-secondary">
+      <div class="modal-header border-secondary">
+        <h6 class="modal-title"><i class="bi bi-upload me-1 text-info"></i> Upload Logs From Your PC</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-secondary">Select any <code>.json</code>, <code>.csv</code>, <code>.log</code>, or <code>.txt</code> security log file from your computer. AttackTrace will normalize, detect threats, correlate incidents, and update your dashboard live.</p>
+        <input type="file" id="ov-upload-file" class="form-control form-control-sm mb-2" accept=".json,.csv,.log,.txt">
+        <div id="ov-upload-msg" class="small"></div>
+      </div>
+      <div class="modal-footer border-secondary">
+        <button class="btn btn-sm btn-info fw-semibold" onclick="quickUploadFromOverview()">Upload &amp; Analyze</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const initialStats = {{ stats | tojson }};
+let volChart, sevChart, hostChart;
+
+function initCharts(s) {
+  if (typeof Chart === "undefined") return;
+  Chart.defaults.color = "#cbd5e1";
+  Chart.defaults.borderColor = "#24324f";
+
+  const ctxV = document.getElementById("volumeChart");
+  volChart = new Chart(ctxV, {
+    type: "bar",
+    data: {
+      labels: s.volume_chart.labels,
+      datasets: [
+        { label: "Real Events", data: s.volume_chart.real, backgroundColor: "#10b981", borderRadius: 3 },
+        { label: "Synthetic Events", data: s.volume_chart.synthetic, backgroundColor: "#a855f7", borderRadius: 3 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: "#cbd5e1" } } },
+      scales: {
+        x: { stacked: true, ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(36, 50, 79, 0.5)" } },
+        y: { stacked: true, beginAtZero: true, ticks: { color: "#94a3b8", precision: 0 }, grid: { color: "rgba(36, 50, 79, 0.5)" } }
+      }
+    }
+  });
+
+  const ctxS = document.getElementById("severityChart");
+  sevChart = new Chart(ctxS, {
+    type: "doughnut",
+    data: {
+      labels: ["Critical", "High", "Medium", "Low"],
+      datasets: [{
+        data: [s.alerts.critical, s.alerts.high, s.alerts.medium, s.alerts.low],
+        backgroundColor: ["#ef4444", "#f97316", "#eab308", "#3b82f6"],
+        borderColor: "#11192b",
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 12 } } }
+    }
+  });
+
+  const ctxH = document.getElementById("hostChart");
+  hostChart = new Chart(ctxH, {
+    type: "bar",
+    data: {
+      labels: s.host_chart.labels,
+      datasets: [{ label: "Events", data: s.host_chart.counts, backgroundColor: "#38bdf8", borderRadius: 3 }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { beginAtZero: true, ticks: { color: "#94a3b8", precision: 0 }, grid: { color: "rgba(36, 50, 79, 0.5)" } },
+        y: { ticks: { color: "#e2e8f0" }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function updateDashboardStats(s) {
+  document.getElementById("kpi-total-events").textContent = s.total_events;
+  document.getElementById("kpi-real-events").textContent = s.real_events + " real";
+  document.getElementById("kpi-syn-events").textContent = s.synthetic_events + " synthetic";
+  document.getElementById("kpi-epm").textContent = s.events_per_minute;
+  document.getElementById("kpi-suspicious").textContent = s.suspicious_events;
+  document.getElementById("kpi-al-crit").textContent = s.alerts.critical;
+  document.getElementById("kpi-al-high").textContent = s.alerts.high;
+  document.getElementById("kpi-al-med").textContent = s.alerts.medium;
+  document.getElementById("kpi-al-low").textContent = s.alerts.low;
+  document.getElementById("kpi-open-inc").textContent = s.open_incidents;
+  document.getElementById("kpi-conn-agents").textContent = s.connected_agents;
+  document.getElementById("kpi-disc-agents").textContent = s.disconnected_agents;
+  const lbl = document.getElementById("last-event-label");
+  if (lbl && s.last_event_received) {
+    lbl.textContent = "Last event: " + s.last_event_received.slice(0, 19).replace("T", " ") + " UTC";
+  }
+  if (volChart) {
+    volChart.data.labels = s.volume_chart.labels;
+    volChart.data.datasets[0].data = s.volume_chart.real;
+    volChart.data.datasets[1].data = s.volume_chart.synthetic;
+    volChart.update("none");
+  }
+  if (sevChart) {
+    sevChart.data.datasets[0].data = [s.alerts.critical, s.alerts.high, s.alerts.medium, s.alerts.low];
+    sevChart.update("none");
+  }
+  if (hostChart) {
+    hostChart.data.labels = s.host_chart.labels;
+    hostChart.data.datasets[0].data = s.host_chart.counts;
+    hostChart.update("none");
+  }
+}
+
+async function runOverviewSynthetic() {
+  const btn = document.getElementById("run-syn-btn");
+  const out = document.getElementById("syn-result");
+  const scenario = document.getElementById("syn-scenario-select").value;
+  btn.disabled = true;
+  out.textContent = "Generating scenario...";
+  try {
+    const res = await AttackTrace.apiFetch("/api/v1/synthetic/run", {
+      method: "POST",
+      body: JSON.stringify({ scenario })
+    });
+    out.innerHTML = `<span class="text-success">Ingested ${res.ingested} synthetic events, ${res.alerts_triggered} alert(s), incidents: ${res.incidents_updated.join(", ") || "none"}.</span>`;
+  } catch (err) {
+    out.innerHTML = `<span class="text-danger">${AttackTrace.escapeHtml(err.message)}</span>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function quickUploadFromOverview() {
+  const input = document.getElementById("ov-upload-file");
+  const msg = document.getElementById("ov-upload-msg");
+  if (!input.files.length) {
+    msg.innerHTML = '<span class="text-warning">Please choose a log file first.</span>';
+    return;
+  }
+  const fd = new FormData();
+  fd.append("file", input.files[0]);
+  msg.textContent = "Uploading and analyzing...";
+  try {
+    const res = await AttackTrace.apiFetch("/api/v1/events/upload", { method: "POST", body: fd });
+    msg.innerHTML = `<span class="text-success">Uploaded! ${res.ingested} new events, ${res.alerts_triggered} alert(s) triggered.</span>`;
+  } catch (err) {
+    msg.innerHTML = `<span class="text-danger">${AttackTrace.escapeHtml(err.message)}</span>`;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initCharts(initialStats);
+  if (initialStats.last_event_received) {
+    const lbl = document.getElementById("last-event-label");
+    if (lbl) lbl.textContent = "Last event: " + initialStats.last_event_received.slice(0, 19).replace("T", " ") + " UTC";
+  }
+
+  // Rolling 5s sync keeps Events/Min, 30m chart buckets, and agent online status ticking live
+  setInterval(() => {
+    AttackTrace.apiFetch("/api/v1/stats").then(updateDashboardStats).catch(() => {});
+  }, 5000);
+
+  const sock = AttackTrace.getSocket();
+  if (!sock) return;
+
+  sock.on("dashboard_stats", updateDashboardStats);
+
+  sock.on("new_event", (ev) => {
+    document.getElementById("no-events-row")?.remove();
+    const tbody = document.getElementById("overview-events-body");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><small class="text-secondary">${AttackTrace.escapeHtml((ev.event_timestamp || "").slice(0, 19))}</small></td>
+      <td>${AttackTrace.escapeHtml(ev.hostname)}</td>
+      <td><code>${AttackTrace.escapeHtml(ev.event_category)}</code></td>
+      <td><small>${AttackTrace.escapeHtml(ev.username || "-")} / ${AttackTrace.escapeHtml(ev.source_ip || "-")}</small></td>
+      <td>${AttackTrace.sourceTag(ev.is_synthetic)}</td>
+      <td>${AttackTrace.sevBadge(ev.severity)}</td>
+    `;
+    tbody.prepend(tr);
+    while (tbody.children.length > 15) tbody.lastElementChild.remove();
+  });
+
+  sock.on("new_alert", (al) => {
+    document.getElementById("no-alerts-row")?.remove();
+    const tbody = document.getElementById("overview-alerts-body");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${AttackTrace.sevBadge(al.severity)}</td>
+      <td><div class="fw-semibold">${AttackTrace.escapeHtml(al.rule_name)}</div><small class="text-secondary">${AttackTrace.escapeHtml(al.rule_uid)} • ${AttackTrace.escapeHtml(al.classification)}</small></td>
+      <td><small>${AttackTrace.escapeHtml(al.hostname)}<br>${AttackTrace.escapeHtml(al.username || "-")}</small></td>
+      <td>${AttackTrace.sourceTag(al.is_synthetic)}</td>
+    `;
+    tbody.prepend(tr);
+    while (tbody.children.length > 8) tbody.lastElementChild.remove();
+  });
+
+  sock.on("incident_update", (inc) => {
+    document.getElementById("no-incidents-row")?.remove();
+    const tbody = document.getElementById("overview-incidents-body");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><a href="/incidents/${inc.id}" class="text-info text-decoration-none fw-semibold">${AttackTrace.escapeHtml(inc.incident_uid)}</a></td>
+      <td><div>${AttackTrace.escapeHtml(inc.title)}</div><small class="text-secondary">${AttackTrace.escapeHtml((inc.affected_hosts || []).join(", "))}</small></td>
+      <td>${AttackTrace.sevBadge(inc.severity)}</td>
+      <td><span class="badge bg-secondary">${AttackTrace.escapeHtml(inc.status)}</span></td>
+    `;
+    tbody.prepend(tr);
+    while (tbody.children.length > 6) tbody.lastElementChild.remove();
+  });
+});
+</script>
+{% endblock %}

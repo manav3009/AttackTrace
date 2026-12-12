@@ -1,0 +1,63 @@
+[
+  {
+    "event_uid": "sample-win-001",
+    "event_timestamp": "2026-12-10T14:10:01Z",
+    "hostname": "WIN-APP-01",
+    "os_type": "windows",
+    "username": "r.sharma",
+    "source_ip": "198.51.100.24",
+    "source_event_id": "4625",
+    "LogonType": "10",
+    "collector_source": "sample_upload",
+    "raw_event": "WinEvent 4625: An account failed to log on. Account Name: r.sharma, Source Network Address: 198.51.100.24"
+  },
+  {
+    "event_uid": "sample-win-002",
+    "event_timestamp": "2026-12-10T14:10:15Z",
+    "hostname": "WIN-APP-01",
+    "os_type": "windows",
+    "username": "r.sharma",
+    "source_ip": "198.51.100.24",
+    "source_event_id": "4625",
+    "LogonType": "10",
+    "collector_source": "sample_upload",
+    "raw_event": "WinEvent 4625: An account failed to log on. Account Name: r.sharma, Source Network Address: 198.51.100.24"
+  },
+  {
+    "event_uid": "sample-win-003",
+    "event_timestamp": "2026-12-10T14:10:28Z",
+    "hostname": "WIN-APP-01",
+    "os_type": "windows",
+    "username": "r.sharma",
+    "source_ip": "198.51.100.24",
+    "source_event_id": "4625",
+    "LogonType": "10",
+    "collector_source": "sample_upload",
+    "raw_event": "WinEvent 4625: An account failed to log on. Account Name: r.sharma, Source Network Address: 198.51.100.24"
+  },
+  {
+    "event_uid": "sample-win-004",
+    "event_timestamp": "2026-12-10T14:10:45Z",
+    "hostname": "WIN-APP-01",
+    "os_type": "windows",
+    "username": "r.sharma",
+    "source_ip": "198.51.100.24",
+    "source_event_id": "4624",
+    "LogonType": "10",
+    "collector_source": "sample_upload",
+    "raw_event": "WinEvent 4624: An account was successfully logged on. Account Name: r.sharma, Logon Type: 10, Source IP: 198.51.100.24"
+  },
+  {
+    "event_uid": "sample-win-005",
+    "event_timestamp": "2026-12-10T14:11:10Z",
+    "hostname": "WIN-APP-01",
+    "os_type": "windows",
+    "username": "r.sharma",
+    "source_ip": "198.51.100.24",
+    "source_event_id": "1",
+    "process_name": "powershell.exe",
+    "command_line": "powershell.exe -EncodedCommand SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQAIABOAGUAdAAuAFcAZQBiAEMAbABpAGUAbgB0ACkA",
+    "collector_source": "sample_upload",
+    "raw_event": "Sysmon Event 1: powershell.exe -EncodedCommand SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQAIABOAGUAdAAuAFcAZQBiAEMAbABpAGUAbgB0ACkA"
+  }
+]

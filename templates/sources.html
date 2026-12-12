@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% block title %}Connect PC &amp; Upload | AttackTrace SOC{% endblock %}
+{% block page_title %}Connect Any PC &amp; Upload Logs{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <!-- 1. Easy File Upload -->
+  <div class="col-lg-4">
+    <div class="soc-card p-3 h-100 d-flex flex-column">
+      <h6 class="fw-semibold mb-2"><i class="bi bi-upload me-1 text-info"></i> 1. Upload Log File from PC</h6>
+      <p class="small text-secondary mb-3">Upload any <code>.json</code>, <code>.csv</code>, <code>.log</code>, or <code>.txt</code> log file from your PC for instant parsing, threat detection, and incident reconstruction.</p>
+      <input type="file" id="log-upload-file" class="form-control form-control-sm mb-2" accept=".json,.csv,.log,.txt">
+      <button class="btn btn-sm btn-info fw-semibold mt-auto" onclick="uploadLogFile()">
+        <i class="bi bi-cloud-arrow-up me-1"></i> Upload &amp; Analyze
+      </button>
+      <div id="upload-status" class="small mt-2"></div>
+    </div>
+  </div>
+
+  <!-- 2. Browser Live File Watcher (No Terminal Needed) -->
+  <div class="col-lg-4" id="browser-live">
+    <div class="soc-card p-3 h-100 d-flex flex-column">
+      <h6 class="fw-semibold mb-2"><i class="bi bi-broadcast me-1 text-success"></i> 2. Watch a Log File Live in Browser</h6>
+      <p class="small text-secondary mb-2">Pick any local <code>.log</code> or <code>.txt</code> file on your PC. Your browser checks every 2 seconds and streams new lines live (works in Chrome/Edge).</p>
+      <input type="text" id="live-pc-name" class="form-control form-control-sm mb-2" placeholder="Your PC Name (e.g. My-Laptop)">
+      <div class="d-flex gap-2 mt-auto">
+        <button id="btn-start-watch" class="btn btn-sm btn-success flex-grow-1 fw-semibold" onclick="startBrowserWatch()">
+          <i class="bi bi-play-fill me-1"></i> Pick File &amp; Watch Live
+        </button>
+        <button id="btn-stop-watch" class="btn btn-sm btn-outline-danger d-none" onclick="stopBrowserWatch()">Stop</button>
+      </div>
+      <div id="browser-watch-status" class="small text-secondary mt-2">Idle</div>
+    </div>
+  </div>
+
+  <!-- 3. 1-Click Connect Full OS Event Logs -->
+  <div class="col-lg-4">
+    <div class="soc-card p-3 h-100 d-flex flex-column">
+      <h6 class="fw-semibold mb-2"><i class="bi bi-laptop me-1 text-warning"></i> 3. Stream Live OS Event Logs (Any PC)</h6>
+      <p class="small text-secondary mb-2">Stream real Windows Event Logs / Sysmon or Linux <code>auth.log</code> directly from any visitor PC in 1 click.</p>
+      <div class="d-grid gap-2 mt-auto">
+        <a href="{{ url_for('views.download_quick_launcher', os_type='windows') }}" class="btn btn-sm btn-outline-info">
+          <i class="bi bi-windows me-1"></i> Download Windows 1-Click (.bat)
+        </a>
+        <a href="{{ url_for('views.download_quick_launcher', os_type='linux') }}" class="btn btn-sm btn-outline-warning">
+          <i class="bi bi-terminal me-1"></i> Download Linux 1-Click (.sh)
+        </a>
+        <button class="btn btn-sm btn-outline-secondary" onclick="generateOneLiner()">
+          <i class="bi bi-clipboard me-1"></i> Or Get Copy-Paste 1-Line Command
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- One-Liner Result Box -->
+<div id="one-liner-box" class="soc-card p-3 mb-4 d-none">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="fw-semibold text-info mb-0">Ready-to-Run Command for Any PC</h6>
+    <div class="btn-group btn-group-sm">
+      <button class="btn btn-outline-info" onclick="generateOneLiner('windows')">Windows PowerShell</button>
+      <button class="btn btn-outline-warning" onclick="generateOneLiner('linux')">Linux Bash</button>
+    </div>
+  </div>
+  <div id="one-liner-code" class="code-block user-select-all"></div>
+</div>
+
+<!-- Live Connected PCs Table -->
+<div class="soc-card mb-4">
+  <div class="soc-card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-hdd-network me-1 text-info"></i> Connected PCs &amp; Collectors</span>
+    <small class="text-secondary">Updates live via heartbeat</small>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dark-soc table-hover mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>PC / Agent</th>
+          <th>Hostname</th>
+          <th>OS</th>
+          <th>Monitored Logs</th>
+          <th>Status</th>
+          <th>Last Heartbeat</th>
+          <th>Events</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="agents-table-body">
+        {% for a in agents %}
+        <tr>
+          <td><strong>{{ a.name }}</strong><br><small class="text-secondary">{{ a.agent_uid }}</small></td>
+          <td><code>{{ a.hostname }}</code><br><small class="text-secondary">{{ a.ip_address }}</small></td>
+          <td class="text-uppercase">{{ a.os_type }}</td>
+          <td><small class="text-secondary">{{ a.configured_sources|join(', ') }}</small></td>
+          <td>
+            <span class="badge {% if a.status == 'online' %}bg-success{% elif a.status == 'pending' %}bg-secondary{% else %}bg-danger{% endif %} text-uppercase">{{ a.status }}</span>
+          </td>
+          <td><small class="text-secondary">{{ a.last_heartbeat[:19] if a.last_heartbeat else 'Waiting' }}</small></td>
+          <td>{{ a.events_received }}</td>
+          <td><button class="btn btn-sm btn-outline-danger py-0" onclick="revokeAgent({{ a.id }})">Remove</button></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-secondary py-4">No PCs connected yet. Use the 1-Click buttons above to connect!</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Optional Advanced Manual Registration -->
+<details class="soc-card p-3">
+  <summary class="fw-semibold small text-secondary" style="cursor: pointer;">Advanced: Manual Agent Registration</summary>
+  <div class="row g-2 mt-2">
+    <div class="col-md-4">
+      <input type="text" id="ag-name" class="form-control form-control-sm" placeholder="Agent Label (e.g. Lab-Win11)">
+    </div>
+    <div class="col-md-4">
+      <input type="text" id="ag-host" class="form-control form-control-sm" placeholder="Hostname (e.g. WIN-LAB-01)">
+    </div>
+    <div class="col-md-2">
+      <select id="ag-os" class="form-select form-select-sm">
+        <option value="windows">Windows</option>
+        <option value="linux">Linux</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-sm btn-info w-100" onclick="registerAgent()">Create Token</button>
+    </div>
+  </div>
+  <div id="token-reveal-box" class="alert alert-warning mt-3 d-none small mb-0"></div>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let watchTimer = null;
+let watchFileHandle = null;
+let watchOffset = 0;
+
+async function startBrowserWatch() {
+  const statusEl = document.getElementById("browser-watch-status");
+  if (!window.showOpenFilePicker) {
+    statusEl.innerHTML = '<span class="text-warning">Live file watching requires Chrome or Edge. Use Upload Log File or 1-Click Collector instead.</span>';
+    return;
+  }
+  try {
+    const [handle] = await window.showOpenFilePicker({ multiple: false });
+    watchFileHandle = handle;
+    const file = await handle.getFile();
+    // Send last 8KB immediately if non-empty, then tail new lines every 2s
+    watchOffset = Math.max(0, file.size - 8192);
+    document.getElementById("btn-start-watch").classList.add("d-none");
+    document.getElementById("btn-stop-watch").classList.remove("d-none");
+    statusEl.innerHTML = `<span class="text-success">Watching <strong>${AttackTrace.escapeHtml(file.name)}</strong> live...</span>`;
+
+    const pollFile = async () => {
+      if (!watchFileHandle) return;
+      try {
+        const f = await watchFileHandle.getFile();
+        if (f.size < watchOffset) watchOffset = 0; // file rotated/truncated
+        if (f.size > watchOffset) {
+          const slice = f.slice(watchOffset, f.size);
+          const text = await slice.text();
+          watchOffset = f.size;
+          const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+          if (lines.length) {
+            const pcName = document.getElementById("live-pc-name").value.trim();
+            const res = await AttackTrace.apiFetch("/api/v1/browser-stream", {
+              method: "POST",
+              body: JSON.stringify({ lines, filename: f.name, hostname: pcName })
+            });
+            statusEl.innerHTML = `<span class="text-success">Live: ${AttackTrace.escapeHtml(f.name)} (+${res.ingested} events)</span>`;
+          }
+        }
+      } catch (e) {
+        statusEl.innerHTML = `<span class="text-danger">${AttackTrace.escapeHtml(e.message)}</span>`;
+      }
+    };
+    await pollFile();
+    watchTimer = setInterval(pollFile, 2000);
+  } catch (_) {}
+}
+
+function stopBrowserWatch() {
+  if (watchTimer) clearInterval(watchTimer);
+  watchTimer = null;
+  watchFileHandle = null;
+  document.getElementById("btn-start-watch").classList.remove("d-none");
+  document.getElementById("btn-stop-watch").classList.add("d-none");
+  document.getElementById("browser-watch-status").textContent = "Stopped";
+}
+
+async function generateOneLiner(osType = "windows") {
+  const res = await AttackTrace.apiFetch("/api/v1/quick-connect", {
+    method: "POST",
+    body: JSON.stringify({ os_type: osType })
+  });
+  document.getElementById("one-liner-box").classList.remove("d-none");
+  document.getElementById("one-liner-code").textContent = res.one_liner;
+  loadAgents();
+}
+
+async function registerAgent() {
+  const name = document.getElementById("ag-name").value.trim();
+  const hostname = document.getElementById("ag-host").value.trim();
+  const os_type = document.getElementById("ag-os").value;
+  if (!name || !hostname) return alert("Enter both Agent Label and Hostname.");
+  const res = await AttackTrace.apiFetch("/api/v1/agents", {
+    method: "POST",
+    body: JSON.stringify({ name, hostname, os_type })
+  });
+  const box = document.getElementById("token-reveal-box");
+  box.classList.remove("d-none");
+  box.innerHTML = `<strong>Copy token:</strong> <code class="user-select-all text-light">${AttackTrace.escapeHtml(res.token)}</code>`;
+  loadAgents();
+}
+
+async function revokeAgent(id) {
+  if (!confirm("Remove this collector?")) return;
+  await AttackTrace.apiFetch(`/api/v1/agents/${id}`, { method: "DELETE" });
+  loadAgents();
+}
+
+async function loadAgents() {
+  const res = await AttackTrace.apiFetch("/api/v1/agents");
+  const tbody = document.getElementById("agents-table-body");
+  if (!res.agents.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-secondary py-4">No PCs connected yet. Use the 1-Click buttons above to connect!</td></tr>';
+    return;
+  }
+  tbody.innerHTML = res.agents.map(a => `
+    <tr>
+      <td><strong>${AttackTrace.escapeHtml(a.name)}</strong><br><small class="text-secondary">${AttackTrace.escapeHtml(a.agent_uid)}</small></td>
+      <td><code>${AttackTrace.escapeHtml(a.hostname)}</code><br><small class="text-secondary">${AttackTrace.escapeHtml(a.ip_address)}</small></td>
+      <td class="text-uppercase">${AttackTrace.escapeHtml(a.os_type)}</td>
+      <td><small class="text-secondary">${AttackTrace.escapeHtml((a.configured_sources || []).join(', '))}</small></td>
+      <td><span class="badge ${a.status === 'online' ? 'bg-success' : a.status === 'pending' ? 'bg-secondary' : 'bg-danger'} text-uppercase">${AttackTrace.escapeHtml(a.status)}</span></td>
+      <td><small class="text-secondary">${a.last_heartbeat ? AttackTrace.escapeHtml(a.last_heartbeat.slice(0, 19)) : 'Waiting'}</small></td>
+      <td>${a.events_received}</td>
+      <td><button class="btn btn-sm btn-outline-danger py-0" onclick="revokeAgent(${a.id})">Remove</button></td>
+    </tr>
+  `).join("");
+}
+
+async function uploadLogFile() {
+  const fileInput = document.getElementById("log-upload-file");
+  const statusEl = document.getElementById("upload-status");
+  if (!fileInput.files.length) {
+    statusEl.innerHTML = '<span class="text-warning">Select a file first.</span>';
+    return;
+  }
+  const fd = new FormData();
+  fd.append("file", fileInput.files[0]);
+  statusEl.textContent = "Uploading and analyzing...";
+  try {
+    const res = await AttackTrace.apiFetch("/api/v1/events/upload", { method: "POST", body: fd });
+    statusEl.innerHTML = `<span class="text-success">Ingested ${res.ingested} events (${res.duplicates} duplicates skipped, ${res.alerts_triggered} alerts triggered).</span>`;
+  } catch (err) {
+    statusEl.innerHTML = `<span class="text-danger">${AttackTrace.escapeHtml(err.message)}</span>`;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  setInterval(loadAgents, 5000);
+  const sock = AttackTrace.getSocket();
+  if (sock) sock.on("agent_heartbeat", () => loadAgents());
+});
+</script>
+{% endblock %}

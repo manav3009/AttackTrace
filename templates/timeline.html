@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Attack Timeline | AttackTrace SOC{% endblock %}
+{% block page_title %}Attack Reconstruction &amp; Correlation Timeline{% endblock %}
+
+{% block content %}
+<div class="soc-card p-3 mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small text-secondary mb-1">Select Correlated Incident</label>
+      <select id="tl-incident" class="form-select form-select-sm" onchange="reloadTimeline()">
+        <option value="">All Recent Events (Unfiltered Stream)</option>
+        {% for inc in incidents %}
+        <option value="{{ inc.id }}" {% if selected_incident and selected_incident.id == inc.id %}selected{% endif %}>
+          {{ inc.incident_uid }} — {{ inc.title[:55] }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-secondary mb-1">Host Filter</label>
+      <input type="text" id="tl-host" class="form-control form-control-sm" placeholder="Hostname">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-secondary mb-1">User Filter</label>
+      <input type="text" id="tl-user" class="form-control form-control-sm" placeholder="Username">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-secondary mb-1">Source IP Filter</label>
+      <input type="text" id="tl-ip" class="form-control form-control-sm" placeholder="Source IP">
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-sm btn-info w-100" onclick="reloadTimeline()">Apply Filters</button>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="soc-card h-100">
+      <div class="soc-card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-share me-1 text-info"></i> Entity Relationship Graph</span>
+        <small class="text-secondary">Solid = Observed &bull; Dashed = Inferred</small>
+      </div>
+      <div class="p-2">
+        <div id="tl-cy" class="cy-graph" style="height: 460px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="soc-card h-100">
+      <div class="soc-card-header">
+        <i class="bi bi-list-ol me-1 text-info"></i> Chronological Attack Sequence
+      </div>
+      <div id="tl-container" class="p-3" style="max-height: 480px; overflow-y: auto;">
+        {% for item in timeline %}
+        <div class="timeline-item rel-{{ item.relationship_type }}">
+          <div class="d-flex justify-content-between mb-1">
+            <div>
+              <span class="badge {% if item.relationship_type == 'observed' %}bg-info-subtle text-info{% else %}bg-secondary{% endif %} text-uppercase">{{ item.relationship_type }}</span>
+              <strong class="ms-1">{{ item.event.event_category }}</strong>
+              <span class="badge badge-sev-{{ item.event.severity }} ms-1">{{ item.event.severity }}</span>
+            </div>
+            <small class="text-secondary">{{ item.event.event_timestamp[:19] }}</small>
+          </div>
+          <div class="small">
+            Host: <code>{{ item.event.hostname }}</code> &bull; User: <code>{{ item.event.username or '-' }}</code> &bull; IP: <code>{{ item.event.source_ip or '-' }}</code>
+          </div>
+          <div class="small text-secondary mt-1">{{ item.explanation }}</div>
+          {% if item.event.command_line %}
+          <div class="code-block mt-1 py-1 px-2">{{ item.event.command_line }}</div>
+          {% endif %}
+        </div>
+        {% else %}
+        <p class="small text-secondary mb-0">No correlated timeline events yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let cyInstance = null;
+function renderGraph(elements) {
+  const container = document.getElementById("tl-cy");
+  if (cyInstance) cyInstance.destroy();
+  if (!elements.length) {
+    container.innerHTML = '<div class="text-secondary small text-center pt-5">No relationship graph data for current filter.</div>';
+    return;
+  }
+  container.innerHTML = "";
+  cyInstance = cytoscape({
+    container,
+    elements,
+    style: [
+      { selector: "node", style: { label: "data(label)", color: "#e2e8f0", "font-size": "10px", "text-wrap": "wrap", "text-valign": "bottom", "background-color": "#38bdf8" } },
+      { selector: "node[type='host']", style: { "background-color": "#10b981", shape: "round-rectangle", width: 32, height: 32 } },
+      { selector: "node[type='user']", style: { "background-color": "#eab308", shape: "ellipse" } },
+      { selector: "node[type='ip']", style: { "background-color": "#ef4444", shape: "diamond" } },
+      { selector: "edge", style: { label: "data(label)", "font-size": "8px", color: "#94a3b8", "line-color": "#475569", "target-arrow-color": "#475569", "target-arrow-shape": "triangle", "curve-style": "bezier" } },
+      { selector: "edge[rel_type='inferred']", style: { "line-style": "dashed", "line-color": "#a855f7" } }
+    ],
+    layout: { name: "cose", animate: false }
+  });
+}
+
+async function reloadTimeline() {
+  const params = new URLSearchParams({
+    incident_id: document.getElementById("tl-incident").value,
+    hostname: document.getElementById("tl-host").value,
+    username: document.getElementById("tl-user").value,
+    source_ip: document.getElementById("tl-ip").value,
+  });
+  const data = await AttackTrace.apiFetch("/api/v1/timeline?" + params.toString());
+  renderGraph(data.elements || []);
+  const box = document.getElementById("tl-container");
+  if (!data.timeline.length) {
+    box.innerHTML = '<p class="small text-secondary mb-0">No matching events in timeline.</p>';
+    return;
+  }
+  box.innerHTML = data.timeline.map(item => `
+    <div class="timeline-item rel-${AttackTrace.escapeHtml(item.relationship_type)}">
+      <div class="d-flex justify-content-between mb-1">
+        <div>
+          <span class="badge ${item.relationship_type === 'observed' ? 'bg-info-subtle text-info' : 'bg-secondary'} text-uppercase">${AttackTrace.escapeHtml(item.relationship_type)}</span>
+          <strong class="ms-1">${AttackTrace.escapeHtml(item.event.event_category)}</strong>
+          ${AttackTrace.sevBadge(item.event.severity)}
+        </div>
+        <small class="text-secondary">${AttackTrace.escapeHtml((item.event.event_timestamp || "").slice(0, 19))}</small>
+      </div>
+      <div class="small">Host: <code>${AttackTrace.escapeHtml(item.event.hostname)}</code> &bull; User: <code>${AttackTrace.escapeHtml(item.event.username || '-')}</code> &bull; IP: <code>${AttackTrace.escapeHtml(item.event.source_ip || '-')}</code></div>
+      <div class="small text-secondary mt-1">${AttackTrace.escapeHtml(item.explanation)}</div>
+      ${item.event.command_line ? `<div class="code-block mt-1 py-1 px-2">${AttackTrace.escapeHtml(item.event.command_line)}</div>` : ''}
+    </div>
+  `).join("");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  renderGraph({{ graph_elements | tojson }});
+});
+</script>
+{% endblock %}

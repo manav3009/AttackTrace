@@ -1,0 +1,195 @@
+rules:
+  - rule_uid: AT-001
+    name: Repeated Failed Authentication Attempts
+    description: Detects multiple failed login attempts targeting a user or host within a short window, indicating password guessing or credential stuffing.
+    severity: medium
+    category: auth_failure
+    threshold: 5
+    window_seconds: 300
+    mitre_technique_id: T1110.001
+    classification_default: Suspicious Indicator
+    enabled: true
+    recommended_actions:
+      - Check authentication logs for the targeted username and source IP.
+      - Verify whether the user mistyped credentials or experienced an automated login attempt.
+      - Review Threat Intelligence reputation for external source IPs.
+
+  - rule_uid: AT-002
+    name: Possible Brute-Force Login Activity
+    description: Detects high-volume failed authentication attempts across accounts or from a single source IP exceeding the brute-force threshold.
+    severity: high
+    category: brute_force
+    threshold: 10
+    window_seconds: 300
+    mitre_technique_id: T1110
+    classification_default: Possible Incident
+    enabled: true
+    recommended_actions:
+      - Inspect source IP reputation via Threat Intelligence.
+      - Confirm whether account lockout or firewall rate limiting is active on the target host.
+      - Check if any subsequent successful authentication occurred from the same source IP.
+
+  - rule_uid: AT-003
+    name: Successful Authentication After Multiple Failed Attempts
+    description: Detects a successful login immediately following repeated authentication failures for the same user, host, or source IP within the detection window.
+    severity: high
+    category: auth_compromise_indicator
+    threshold: 3
+    window_seconds: 600
+    mitre_technique_id: T1078
+    classification_default: Possible Incident
+    enabled: true
+    recommended_actions:
+      - Contact the account owner through an out-of-band channel to verify the login.
+      - Review post-login process execution and privilege changes on the host.
+      - Escalate to an incident and consider temporary account review if unauthorized.
+
+  - rule_uid: AT-004
+    name: Suspicious Login From Unfamiliar IP
+    description: Detects successful authentication from an IP address outside the configured baseline known IP/CIDR ranges.
+    severity: medium
+    category: unfamiliar_ip_login
+    threshold: 1
+    window_seconds: 300
+    mitre_technique_id: T1078
+    classification_default: Suspicious Indicator
+    enabled: true
+    recommended_actions:
+      - Confirm whether the source IP belongs to an authorized VPN, office, or admin workstation.
+      - Add legitimate static ranges to Baseline Known IPs in Settings if expected.
+      - Correlate with user activity and remote session logs.
+
+  - rule_uid: AT-005
+    name: New Account Creation
+    description: Detects creation of a new local or domain user account (e.g., Windows Event 4720 or Linux useradd/adduser).
+    severity: medium
+    category: account_creation
+    threshold: 1
+    window_seconds: 600
+    mitre_technique_id: T1136
+    classification_default: Suspicious Indicator
+    enabled: true
+    recommended_actions:
+      - Verify change ticket or IT onboarding approval for the newly created account.
+      - Inspect which parent user or process initiated the account creation.
+      - Check if the new account was immediately added to privileged groups.
+
+  - rule_uid: AT-006
+    name: Privileged Group Membership Change
+    description: Detects addition of a user to a privileged group (Administrators, Domain Admins, sudo, wheel, root).
+    severity: high
+    category: privilege_group_change
+    threshold: 1
+    window_seconds: 600
+    mitre_technique_id: T1098
+    classification_default: Possible Incident
+    enabled: true
+    recommended_actions:
+      - Confirm authorization with IT/IAM change management records.
+      - Audit actions performed by both the actor and the newly elevated account.
+      - Check preceding authentication events on the affected host.
+
+  - rule_uid: AT-007
+    name: Unusual Privilege Escalation Indicator
+    description: Detects privilege escalation indicators such as unexpected sudo root execution, su to root, or Windows special privilege assignment (Event 4672) outside normal patterns.
+    severity: high
+    category: privilege_escalation
+    threshold: 1
+    window_seconds: 300
+    mitre_technique_id: T1548
+    classification_default: Suspicious Indicator
+    enabled: true
+    recommended_actions:
+      - Inspect the exact command executed with elevated privileges.
+      - Verify if the user normally requires administrative/sudo access on this host.
+      - Review surrounding process tree and file modifications.
+
+  - rule_uid: AT-008
+    name: Suspicious PowerShell Command-Line Indicator
+    description: Detects obfuscated, encoded, hidden-window, or download-cradle PowerShell command lines (-EncodedCommand, IEX, DownloadString, FromBase64String).
+    severity: critical
+    category: suspicious_powershell
+    threshold: 1
+    window_seconds: 300
+    mitre_technique_id: T1059.001
+    classification_default: Possible Incident
+    enabled: true
+    recommended_actions:
+      - Decode any Base64 payload safely in an isolated analysis environment (never execute).
+      - Check parent process (e.g., cmd, winword, wscript, explorer) and executing user.
+      - Inspect outbound network connections initiated by PowerShell.
+
+  - rule_uid: AT-009
+    name: Suspicious Process Execution Pattern
+    description: Detects suspicious living-off-the-land binaries, reverse shell commands, or reconnaissance command bursts (certutil, mshta, regsvr32, nc -e, bash /dev/tcp, whoami/nltest).
+    severity: high
+    category: suspicious_process
+    threshold: 1
+    window_seconds: 300
+    mitre_technique_id: T1059
+    classification_default: Suspicious Indicator
+    enabled: true
+    recommended_actions:
+      - Examine the full command line and parent-child process relationship.
+      - Verify whether an authorized administrator or automation script triggered the command.
+      - Check for subsequent persistence or outbound C2 connections.
+
+  - rule_uid: AT-010
+    name: New or Unusual Service Creation
+    description: Detects creation or installation of a new Windows service (Event 7045 / 4697) or Linux systemd service unit.
+    severity: high
+    category: service_creation
+    threshold: 1
+    window_seconds: 600
+    mitre_technique_id: T1543
+    classification_default: Suspicious Indicator
+    enabled: true
+    recommended_actions:
+      - Inspect the service binary path and startup parameters for temporary/user-writable paths.
+      - Verify software deployment records for the host.
+      - Check file hash and digital signature of the service executable on the endpoint.
+
+  - rule_uid: AT-011
+    name: Linux SSH Authentication Failures
+    description: Detects repeated failed SSH authentication attempts against a Linux host via sshd logs.
+    severity: medium
+    category: ssh_auth_failure
+    threshold: 4
+    window_seconds: 300
+    mitre_technique_id: T1110.001
+    classification_default: Suspicious Indicator
+    enabled: true
+    recommended_actions:
+      - Check whether root SSH login or password authentication is unnecessarily exposed.
+      - Inspect source IP reputation and check for any Accepted password/publickey events from the same IP.
+      - Review /var/log/auth.log or journald sshd entries around the timeframe.
+
+  - rule_uid: AT-012
+    name: Unexpected Remote Login Pattern
+    description: Detects unexpected remote interactive logins such as RDP (Logon Type 10), WinRM, or root SSH logins from non-baseline sources.
+    severity: medium
+    category: remote_login
+    threshold: 1
+    window_seconds: 300
+    mitre_technique_id: T1021
+    classification_default: Suspicious Indicator
+    enabled: true
+    recommended_actions:
+      - Confirm the remote session was authorized by the user and IT policy.
+      - Verify the source IP and workstation origin.
+      - Check subsequent process execution or lateral movement indicators.
+
+  - rule_uid: AT-013
+    name: Potential Suspicious Outbound Connection
+    description: Detects outbound network connections to commonly abused C2/reverse-shell ports (4444, 1337, 5555, 6666, 9001) or outbound connections initiated by script/shell interpreters.
+    severity: high
+    category: suspicious_outbound
+    threshold: 1
+    window_seconds: 300
+    mitre_technique_id: T1071
+    classification_default: Suspicious Indicator
+    enabled: true
+    recommended_actions:
+      - Identify the initiating process and destination IP/port.
+      - Enrich the destination IP via Threat Intelligence.
+      - Verify whether the connection corresponds to approved software or unauthorized beaconing.
