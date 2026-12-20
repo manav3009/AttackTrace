@@ -1,0 +1,14 @@
+title: Scheduled Task Creation via Schtasks
+id: SIGMA-007-SCHTASKS
+status: stable
+level: high
+description: Detects creation of a Windows scheduled task from command line for persistence.
+tags:
+  - attack.persistence
+  - attack.t1053.005
+detection:
+  selection:
+    CommandLine|contains|all:
+      - schtasks
+      - /create
+  condition: selection

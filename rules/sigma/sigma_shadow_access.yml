@@ -1,0 +1,14 @@
+title: Linux Shadow Credential File Access
+id: SIGMA-003-SHADOW-READ
+status: stable
+level: high
+description: Detects suspicious commands reading /etc/shadow or /etc/gshadow credential hashes.
+tags:
+  - attack.credential_access
+  - attack.t1003.008
+detection:
+  selection:
+    CommandLine|contains:
+      - /etc/shadow
+      - /etc/gshadow
+  condition: selection

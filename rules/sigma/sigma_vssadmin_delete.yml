@@ -1,0 +1,14 @@
+title: Volume Shadow Copy Deletion
+id: SIGMA-004-VSSADMIN-DEL
+status: stable
+level: critical
+description: Detects vssadmin deletion of shadow copies to inhibit system recovery.
+tags:
+  - attack.impact
+  - attack.t1490
+detection:
+  selection:
+    CommandLine|contains|all:
+      - vssadmin
+      - delete shadows
+  condition: selection

@@ -1,0 +1,14 @@
+title: Security Monitoring Tampering Attempt
+id: SIGMA-013-DEFENDER-DISABLE
+status: stable
+level: critical
+description: Detects PowerShell Set-MpPreference commands altering real-time security monitoring.
+tags:
+  - attack.defense_evasion
+  - attack.t1562.001
+detection:
+  selection:
+    CommandLine|contains:
+      - Set-MpPreference
+      - ExclusionPath
+  condition: selection

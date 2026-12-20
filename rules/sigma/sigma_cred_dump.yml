@@ -1,0 +1,15 @@
+title: Credential Dumping Command Pattern
+id: SIGMA-001-CRED-DUMP
+status: stable
+level: critical
+description: Detects command-line arguments associated with credential extraction tools.
+tags:
+  - attack.credential_access
+  - attack.t1003.001
+detection:
+  selection:
+    CommandLine|contains:
+      - lsadump::sam
+      - privilege::debug
+      - logondump
+  condition: selection

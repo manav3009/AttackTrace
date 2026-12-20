@@ -1,0 +1,13 @@
+title: SSH Authorized Keys Modification
+id: SIGMA-012-SSH-KEYS
+status: stable
+level: high
+description: Detects command-line writes to .ssh/authorized_keys for persistent Linux access.
+tags:
+  - attack.persistence
+  - attack.t1098.004
+detection:
+  selection:
+    CommandLine|contains:
+      - .ssh/authorized_keys
+  condition: selection

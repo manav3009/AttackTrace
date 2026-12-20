@@ -47,37 +47,54 @@ SUSPICIOUS_OUTBOUND_PROCS = {
 
 
 def seed_default_rules() -> None:
-    """Seed configurable detection rules from rules/default_rules.yaml if missing."""
-    rules_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "rules", "default_rules.yaml")
-    if not os.path.exists(rules_path):
-        return
-    with open(rules_path, "r", encoding="utf-8") as f:
-        data = yaml.safe_load(f) or {}
+    """Seed configurable detection rules from rules/default_rules.yaml and Sigma rules from rules/sigma/."""
+    base_rules_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "rules")
+    rules_path = os.path.join(base_rules_dir, "default_rules.yaml")
+    if os.path.exists(rules_path):
+        with open(rules_path, "r", encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
 
-    for item in data.get("rules", []):
-        existing = DetectionRule.query.filter_by(rule_uid=item["rule_uid"]).first()
-        if existing:
-            continue
-        mitre = get_mitre_technique(item.get("mitre_technique_id")) or {}
-        rule = DetectionRule(
-            rule_uid=item["rule_uid"],
-            name=item["name"],
-            description=item["description"],
-            severity=item.get("severity", "medium"),
-            category=item.get("category", "general"),
-            threshold=int(item.get("threshold", 1)),
-            window_seconds=int(item.get("window_seconds", 300)),
-            mitre_tactic=mitre.get("tactic"),
-            mitre_technique_id=mitre.get("id") or item.get("mitre_technique_id"),
-            mitre_technique_name=mitre.get("name"),
-            mitre_url=mitre.get("url"),
-            recommended_actions=json.dumps(item.get("recommended_actions", [])),
-            classification_default=item.get("classification_default", "Suspicious Indicator"),
-            enabled=bool(item.get("enabled", True)),
-            is_sigma=False,
-        )
-        db.session.add(rule)
-    db.session.commit()
+        for item in data.get("rules", []):
+            existing = DetectionRule.query.filter_by(rule_uid=item["rule_uid"]).first()
+            if existing:
+                continue
+            mitre = get_mitre_technique(item.get("mitre_technique_id")) or {}
+            rule = DetectionRule(
+                rule_uid=item["rule_uid"],
+                name=item["name"],
+                description=item["description"],
+                severity=item.get("severity", "medium"),
+                category=item.get("category", "general"),
+                threshold=int(item.get("threshold", 1)),
+                window_seconds=int(item.get("window_seconds", 300)),
+                mitre_tactic=mitre.get("tactic"),
+                mitre_technique_id=mitre.get("id") or item.get("mitre_technique_id"),
+                mitre_technique_name=mitre.get("name"),
+                mitre_url=mitre.get("url"),
+                recommended_actions=json.dumps(item.get("recommended_actions", [])),
+                classification_default=item.get("classification_default", "Suspicious Indicator"),
+                enabled=bool(item.get("enabled", True)),
+                is_sigma=False,
+            )
+            db.session.add(rule)
+        db.session.commit()
+
+    sigma_dir = os.path.join(base_rules_dir, "sigma")
+    if os.path.isdir(sigma_dir):
+        for fname in sorted(os.listdir(sigma_dir)):
+            if not fname.endswith((".yml", ".yaml")):
+                continue
+            fpath = os.path.join(sigma_dir, fname)
+            try:
+                with open(fpath, "r", encoding="utf-8") as sf:
+                    yaml_text = sf.read()
+                doc = yaml.safe_load(yaml_text) or {}
+                rule_uid = str(doc.get("id") or "").strip()
+                if rule_uid and DetectionRule.query.filter_by(rule_uid=rule_uid).first():
+                    continue
+                import_sigma_rule(yaml_text)
+            except Exception:
+                continue
 
 
 def get_baseline_known_ips(default_csv: str = "127.0.0.1,::1,10.0.0.0/8,192.168.0.0/16") -> list[str]:
@@ -185,18 +202,24 @@ def _create_or_update_alert(
     return alert, True
 
 
+_SIGMA_PARSE_CACHE: dict[tuple[str, str], dict] = {}
+
+
 def _eval_sigma_rule(rule: DetectionRule, event: Event) -> bool:
     """Evaluate a basic Sigma-compatible YAML rule against a normalized event."""
     if not rule.sigma_yaml:
         return False
-    try:
-        doc = yaml.safe_load(rule.sigma_yaml) or {}
-    except Exception:
-        return False
-    detection = doc.get("detection", {})
-    selection = detection.get("selection")
-    if not isinstance(selection, dict):
-        return False
+    cache_key = (rule.rule_uid, rule.sigma_yaml)
+    selection = _SIGMA_PARSE_CACHE.get(cache_key)
+    if selection is None:
+        try:
+            doc = yaml.safe_load(rule.sigma_yaml) or {}
+        except Exception:
+            return False
+        selection = doc.get("detection", {}).get("selection")
+        if not isinstance(selection, dict):
+            return False
+        _SIGMA_PARSE_CACHE[cache_key] = selection
 
     haystack_map = {
         "CommandLine": event.command_line or "",
@@ -211,26 +234,26 @@ def _eval_sigma_rule(rule: DetectionRule, event: Event) -> bool:
         "raw_event": event.raw_event or "",
     }
     for key, expected in selection.items():
-        field_name = key.split("|")[0]
-        modifier = key.split("|")[1] if "|" in key else "equals"
+        parts = key.split("|")
+        field_name = parts[0]
+        mods = set(parts[1:])
+        require_all = "all" in mods
+        modifier = next((m for m in parts[1:] if m != "all"), "equals")
         actual = str(haystack_map.get(field_name, event.raw_event or ""))
         vals = expected if isinstance(expected, list) else [expected]
-        matched_any = False
+        matches = []
         for val in vals:
             sval = str(val)
             if modifier == "contains":
-                if sval.lower() in actual.lower():
-                    matched_any = True
+                matches.append(sval.lower() in actual.lower())
             elif modifier == "startswith":
-                if actual.lower().startswith(sval.lower()):
-                    matched_any = True
+                matches.append(actual.lower().startswith(sval.lower()))
             elif modifier == "endswith":
-                if actual.lower().endswith(sval.lower()):
-                    matched_any = True
+                matches.append(actual.lower().endswith(sval.lower()))
             else:
-                if actual.lower() == sval.lower():
-                    matched_any = True
-        if not matched_any:
+                matches.append(actual.lower() == sval.lower())
+        ok = all(matches) if require_all else any(matches)
+        if not ok:
             return False
     return True
 

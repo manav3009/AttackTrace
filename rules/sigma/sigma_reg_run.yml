@@ -1,0 +1,14 @@
+title: Registry Run Key Persistence Modification
+id: SIGMA-009-REG-RUN
+status: stable
+level: high
+description: Detects reg.exe adding persistence entries to Windows CurrentVersion Run keys.
+tags:
+  - attack.persistence
+  - attack.t1547.001
+detection:
+  selection:
+    CommandLine|contains|all:
+      - reg add
+      - CurrentVersion\Run
+  condition: selection

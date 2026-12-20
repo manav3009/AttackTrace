@@ -1,0 +1,14 @@
+title: Privileged Group Enumeration via Net
+id: SIGMA-006-NET-ENUM
+status: stable
+level: medium
+description: Detects net.exe enumeration of domain administrators or local user accounts.
+tags:
+  - attack.discovery
+  - attack.t1087
+detection:
+  selection:
+    CommandLine|contains:
+      - "net group \"domain admins\""
+      - "net localgroup administrators"
+  condition: selection

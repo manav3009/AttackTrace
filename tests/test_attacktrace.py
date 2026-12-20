@@ -388,6 +388,14 @@ def test_open_access_mode_and_any_pc_live_features():
     sio = socketio.test_client(open_app, flask_test_client=c)
     assert sio.is_connected()
     sio.disconnect()
+
+    # Metrics endpoint reports 13 built-in + 17 Sigma rules = 30+ rules
+    m = c.get("/api/v1/metrics")
+    assert m.status_code == 200
+    mj = m.get_json()
+    assert mj["built_in_rules"] == 13
+    assert mj["sigma_rules"] >= 17
+    assert mj["total_rules"] >= 30
     with open_app.app_context():
         db.session.remove()
         db.drop_all()

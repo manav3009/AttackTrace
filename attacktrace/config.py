@@ -5,6 +5,8 @@ from datetime import timedelta
 def _normalize_database_url(url: str | None) -> str:
     """Normalize PostgreSQL URLs for SQLAlchemy + psycopg v3 compatibility."""
     if not url:
+        if os.environ.get("VERCEL"):
+            return "sqlite:////tmp/attacktrace.db"
         return "sqlite:///attacktrace.db"
     if url.startswith("postgres://"):
         return url.replace("postgres://", "postgresql+psycopg://", 1)

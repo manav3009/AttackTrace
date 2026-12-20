@@ -130,6 +130,24 @@ def health_check():
     return jsonify({"status": "healthy", "service": "AttackTrace"})
 
 
+@api_bp.route("/metrics", methods=["GET"])
+@login_required
+def api_metrics():
+    total_rules = DetectionRule.query.count()
+    sigma_rules = DetectionRule.query.filter_by(is_sigma=True).count()
+    built_in_rules = total_rules - sigma_rules
+    enabled_rules = DetectionRule.query.filter_by(enabled=True).count()
+    return jsonify({
+        "total_rules": total_rules,
+        "built_in_rules": built_in_rules,
+        "sigma_rules": sigma_rules,
+        "enabled_rules": enabled_rules,
+        "total_events": Event.query.count(),
+        "total_alerts": Alert.query.count(),
+        "total_incidents": Incident.query.count(),
+    })
+
+
 # ---------------- Analyst Web UI API Endpoints (Session + CSRF Protected) ----------------
 
 @api_bp.route("/stats", methods=["GET"])

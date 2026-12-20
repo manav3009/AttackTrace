@@ -1,0 +1,14 @@
+title: System Owner Discovery via Whoami
+id: SIGMA-005-WHOAMI
+status: stable
+level: low
+description: Detects execution of whoami with /all or /priv flags during host reconnaissance.
+tags:
+  - attack.discovery
+  - attack.t1033
+detection:
+  selection:
+    CommandLine|contains:
+      - whoami /all
+      - whoami /priv
+  condition: selection

@@ -1,0 +1,15 @@
+title: Host Firewall Disable or Flush Indicator
+id: SIGMA-014-FIREWALL-OFF
+status: stable
+level: high
+description: Detects disabling ufw, iptables flush, or netsh advfirewall deactivation.
+tags:
+  - attack.defense_evasion
+  - attack.t1562.004
+detection:
+  selection:
+    CommandLine|contains:
+      - "ufw disable"
+      - "iptables -F"
+      - "advfirewall set allprofiles state off"
+  condition: selection

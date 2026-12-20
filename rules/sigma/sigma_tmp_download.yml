@@ -1,0 +1,15 @@
+title: Remote Payload Download to Temp Directory
+id: SIGMA-015-TMP-DOWNLOAD
+status: stable
+level: medium
+description: Detects curl or wget writing scripts directly into /tmp or /dev/shm.
+tags:
+  - attack.command_and_control
+  - attack.t1105
+detection:
+  selection:
+    CommandLine|contains:
+      - "curl -o /tmp/"
+      - "wget -O /tmp/"
+      - "/dev/shm/"
+  condition: selection

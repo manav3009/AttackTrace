@@ -1,0 +1,14 @@
+title: Base64 Decoded Payload Piped to Shell
+id: SIGMA-017-B64-SHELL
+status: stable
+level: high
+description: Detects base64 decoding piped directly into bash or sh execution.
+tags:
+  - attack.defense_evasion
+  - attack.t1140
+detection:
+  selection:
+    CommandLine|contains|all:
+      - base64 -d
+      - "| sh"
+  condition: selection

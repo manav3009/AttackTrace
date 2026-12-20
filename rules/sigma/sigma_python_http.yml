@@ -1,0 +1,14 @@
+title: Python Ad-Hoc HTTP Staging Server
+id: SIGMA-016-PY-HTTP
+status: stable
+level: medium
+description: Detects Python http.server module started to stage payloads or transfer files.
+tags:
+  - attack.command_and_control
+  - attack.t1105
+detection:
+  selection:
+    CommandLine|contains:
+      - "http.server"
+      - "SimpleHTTPServer"
+  condition: selection

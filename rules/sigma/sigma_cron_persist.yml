@@ -1,0 +1,15 @@
+title: Linux Crontab Persistence Modification
+id: SIGMA-008-CRON-PERSIST
+status: stable
+level: medium
+description: Detects modification of crontab or /etc/cron directories via shell command line.
+tags:
+  - attack.persistence
+  - attack.t1053.003
+detection:
+  selection:
+    CommandLine|contains:
+      - "crontab -e"
+      - "/etc/cron.d/"
+      - "/var/spool/cron"
+  condition: selection

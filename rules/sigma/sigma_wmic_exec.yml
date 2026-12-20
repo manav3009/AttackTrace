@@ -1,0 +1,14 @@
+title: WMIC Remote Process Execution
+id: SIGMA-011-WMIC-EXEC
+status: stable
+level: high
+description: Detects wmic.exe process call create command often abused for lateral execution.
+tags:
+  - attack.execution
+  - attack.t1047
+detection:
+  selection:
+    CommandLine|contains|all:
+      - wmic
+      - process call create
+  condition: selection
