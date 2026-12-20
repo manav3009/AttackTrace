@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import os
-from dotenv import load_dotenv
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
+
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    def load_dotenv(*args, **kwargs):
+        return False
 
 from attacktrace.config import Config
 from attacktrace.extensions import csrf, db, limiter, socketio
